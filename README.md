@@ -16,9 +16,22 @@ One codebase (Expo + React Native + TypeScript) ships to iOS, Android and web.
 
 Not in this feature yet: saved progress (in memory only until the Supabase feature), practice problems and the drawing canvas.
 
-## Run it
+## Before you open the project: Expo setup
 
-Needs Node 22.13 or newer (Expo SDK 58).
+Do these once per computer and phone.
+
+1. **Node 22.13 or newer** (Expo SDK 58 needs it). Check with `node -v`.
+2. **A free Expo account** at [expo.dev](https://expo.dev). You'll also need it later for EAS builds.
+3. **Sign in on your computer:**
+   ```sh
+   npx expo login
+   npx expo whoami   # confirms which account you're signed in as
+   ```
+4. **Install Expo Go on your phone** from the App Store or Play Store, keep it updated (it only runs the latest Expo SDK), and **sign in with the same account**. Expo Go refuses to open the project if the phone and computer are signed in differently.
+5. **iPhone only:** allow Expo Go under Settings → Privacy & Security → Local Network, or the phone can't reach your computer.
+6. **Same Wi-Fi:** your phone and computer must be on the same network (not cellular, and not guest or office Wi-Fi that isolates devices).
+
+## Run it
 
 ```sh
 git clone https://github.com/vedantnib/lattice.git
@@ -27,7 +40,20 @@ npm install
 npx expo start
 ```
 
-Scan the QR code with Expo Go on your phone, or press `w` for the web version. If Expo asks to install TypeScript packages, say yes.
+- **iPhone:** scan the QR code with the Camera app and tap the banner to open Expo Go.
+- **Android:** scan it from inside Expo Go.
+- **Web:** press `w`.
+
+If Expo asks to install TypeScript packages, say yes.
+
+### Troubleshooting
+
+| What you see | Fix |
+| --- | --- |
+| "You need to be signed in to Expo Go and Expo CLI" | Run `npx expo login` and sign in to Expo Go with the same account, then restart `npx expo start` |
+| Phone can't connect, or loads forever | Check the Wi-Fi and Local Network steps above, or run `npx expo start --tunnel` |
+| Expo Go says the SDK version isn't supported | Update Expo Go from the app store |
+| `npm warn EBADENGINE` during install | Upgrade Node to 22.13 or newer |
 
 ### First time only
 
