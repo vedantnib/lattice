@@ -1,0 +1,85 @@
+// Concept map: every concept in learning order with its state.
+
+import { useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { catalog } from '../content';
+import { canOpen, conceptStatuses, type ConceptState } from '../src/core/progress/unlock';
+import { useProgress } from '../src/state/progress';
+import { radius, space, useTheme, type Theme } from '../src/ui/theme';
+
+const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title ?? id;
+
+export default function ConceptMap() {
+  const t = useTheme();
+  const router = useRouter();
+  const { completed } = useProgress();
+  const statuses = conceptStatuses(catalog, completed);
+  const done = statuses.filter((s) => s.state === 'completed').length;
+  const total = statuses.filter((s) => s.state !== 'coming_soon').length;
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={[styles.heading, { color: t.text }]}>Your concept map</Text>
+      <Text style={[styles.sub, { color: t.muted }]}>
+        {done} of {total} concepts completed
+      </Text>
+
+      {statuses.map((s) => {
+        const concept = catalog.concepts.find((c) => c.id === s.id)!;
+        const open = canOpen(s);
+        return (
+          <Pressable
+            key={s.id}
+            disabled={!open}
+            onPress={() => router.push({ pathname: '/concept/[id]', params: { id: s.id } })}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !open }}
+            style={({ pressed }) => [
+              styles.card,
+              { backgroundColor: t.card, borderColor: t.border, opacity: open ? (pressed ? 0.7 : 1) : 0.55 },
+            ]}
+          >
+            <View style={styles.row}>
+              <Text style={[styles.title, { color: t.text }]}>{concept.title}</Text>
+              <StateBadge state={s.state} t={t} />
+            </View>
+            <Text style={[styles.summary, { color: t.muted }]}>{concept.lesson.summary}</Text>
+            {s.state === 'locked' && (
+              <Text style={[styles.meta, { color: t.muted }]}>Finish {s.missing.map(titleOf).join(', ')} first</Text>
+            )}
+            {open && <Text style={[styles.meta, { color: t.muted }]}>{concept.lesson.minutes} min</Text>}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+function StateBadge({ state, t }: { state: ConceptState; t: Theme }) {
+  const styleFor: Record<ConceptState, { label: string; fg: string; bg: string }> = {
+    completed: { label: 'Done', fg: t.success, bg: t.successBg },
+    unlocked: { label: 'Start', fg: t.accent, bg: t.accentBg },
+    locked: { label: 'Locked', fg: t.muted, bg: t.border },
+    coming_soon: { label: 'Coming soon', fg: t.warning, bg: t.warningBg },
+  };
+  const s = styleFor[state];
+  return (
+    <View style={[styles.badge, { backgroundColor: s.bg }]}>
+      <Text style={[styles.badgeText, { color: s.fg }]}>{s.label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: space.lg, gap: space.md, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  heading: { fontSize: 24, fontWeight: '600' },
+  sub: { fontSize: 15, marginBottom: space.sm },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius, padding: space.lg, gap: space.xs },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm },
+  title: { fontSize: 17, fontWeight: '600', flexShrink: 1 },
+  summary: { fontSize: 15, lineHeight: 21 },
+  meta: { fontSize: 13, marginTop: space.xs },
+  badge: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
+  badgeText: { fontSize: 12, fontWeight: '600' },
+});
