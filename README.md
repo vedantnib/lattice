@@ -18,27 +18,32 @@ Not in this feature yet: saved progress (in memory only until the Supabase featu
 
 ## Run it
 
-1. Create an Expo app with the current SDK:
-   ```sh
-   npx create-expo-app@latest lattice
-   cd lattice
-   ```
-2. Remove the starter screens. If the template has a `reset-project` script, run `npm run reset-project`; otherwise delete its `app/` folder.
-3. Copy `app/`, `src/`, `content/` and `tsconfig.core.json` from this folder into the project.
-4. Start it:
-   ```sh
-   npx expo start
-   ```
-   Scan the QR code with Expo Go on your phone, or press `w` for the web version.
+Needs Node 22.13 or newer (Expo SDK 58).
+
+```sh
+git clone https://github.com/vedantnib/lattice.git
+cd lattice
+npm install
+npx expo start
+```
+
+Scan the QR code with Expo Go on your phone, or press `w` for the web version. If Expo asks to install TypeScript packages, say yes.
+
+### First time only
+
+The first person to set up the project runs this once after `npm install`, then commits the updated `package.json` and `package-lock.json`:
+
+```sh
+npm run setup
+```
+
+It adds Expo Router and its companion packages at the versions that match the Expo SDK. Once those files are committed, nobody needs to run it again.
 
 ## Tests
 
 ```sh
-npm install -D tsx
-npx tsx --test src/core/__tests__/*.test.ts
+npm test
 ```
-
-Add it as a script in `package.json`: `"test:core": "tsx --test src/core/__tests__/*.test.ts"`.
 
 ## Adding a concept
 
