@@ -6,9 +6,19 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
-    "plugins": ["expo-router"],
-    "ios": { "supportsTablet": true, "bundleIdentifier": "com.vedantnib.lattice" },
-    "android": { "package": "com.vedantnib.lattice" },
-    "web": { "bundler": "metro" }
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ],
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.vedantnib.lattice"
+    },
+    "android": {
+      "package": "com.vedantnib.lattice"
+    },
+    "web": {
+      "bundler": "metro"
+    }
   }
 }
