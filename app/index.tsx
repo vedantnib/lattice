@@ -13,7 +13,7 @@ const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title
 export default function ConceptMap() {
   const t = useTheme();
   const router = useRouter();
-  const { completed, handleResetProgress } = useProgress();
+  const { completed, resetProgress } = useProgress();
   const statuses = conceptStatuses(catalog, completed);
   const done = statuses.filter((s) => s.state === 'completed').length;
   const total = statuses.filter((s) => s.state !== 'coming_soon').length;
@@ -52,10 +52,11 @@ export default function ConceptMap() {
           </Pressable>
         );
       })}
-      {/* <Pressable onPress={() => {
-        handleResetProgress()
-      }}>Reset Progress</Pressable> */}
-      <Button title='Reset Progress' onPress={() => handleResetProgress()}/>
+      <View style={styles.resetWrap}>
+        <Button title='Reset Progress' 
+        onPress={() => resetProgress()} 
+        disabled={completed.size <= 0}/>
+      </View>
     </ScrollView>
   );
 }
@@ -86,4 +87,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, marginTop: space.xs },
   badge: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },
+  resetWrap: { width: '75%', alignSelf: 'center', marginTop: space.lg, paddingVertical: space.sm, marginLeft: space.lg, marginRight:space.lg }
 });

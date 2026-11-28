@@ -7,7 +7,7 @@ import type { ConceptId } from '../core/content/types';
 interface ProgressValue {
   completed: ReadonlySet<ConceptId>;
   markComplete: (id: ConceptId) => void;
-  handleResetProgress: () => void;
+  resetProgress: () => void;
 }
 
 const ProgressContext = createContext<ProgressValue | null>(null);
@@ -19,11 +19,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setCompleted((prev) => (prev.has(id) ? prev : new Set([...prev, id])));
   }, []);
 
-  const handleResetProgress = () => {
+  const resetProgress = useCallback(() => {
     setCompleted(new Set([]))
-  }
+  }, []);
 
-  const value = useMemo(() => ({ completed, markComplete, handleResetProgress }), [completed, markComplete, handleResetProgress]);
+  const value = useMemo(() => ({ completed, markComplete, resetProgress }), [completed, markComplete, resetProgress]);
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;
 }
 
