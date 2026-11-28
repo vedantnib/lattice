@@ -1,7 +1,7 @@
 // Concept map: every concept in learning order with its state.
 
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { catalog } from '../content';
 import { canOpen, conceptStatuses, type ConceptState } from '../src/core/progress/unlock';
@@ -13,7 +13,7 @@ const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title
 export default function ConceptMap() {
   const t = useTheme();
   const router = useRouter();
-  const { completed } = useProgress();
+  const { completed, handleResetProgress } = useProgress();
   const statuses = conceptStatuses(catalog, completed);
   const done = statuses.filter((s) => s.state === 'completed').length;
   const total = statuses.filter((s) => s.state !== 'coming_soon').length;
@@ -52,6 +52,10 @@ export default function ConceptMap() {
           </Pressable>
         );
       })}
+      {/* <Pressable onPress={() => {
+        handleResetProgress()
+      }}>Reset Progress</Pressable> */}
+      <Button title='Reset Progress' onPress={() => handleResetProgress()}/>
     </ScrollView>
   );
 }
