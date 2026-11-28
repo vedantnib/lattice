@@ -55,15 +55,18 @@ If Expo asks to install TypeScript packages, say yes.
 | Expo Go says the SDK version isn't supported | Update Expo Go from the app store |
 | `npm warn EBADENGINE` during install | Upgrade Node to 22.13 or newer |
 
-### First time only
+## Backend (Supabase)
 
-The first person to set up the project runs this once after `npm install`, then commits the updated `package.json` and `package-lock.json`:
+Lesson content ships inside the app. Supabase stores only user data: completed concepts and saved diagrams. The schema is in `supabase/migrations/`, and every table has row-level security, so each user can only read and write their own rows.
 
-```sh
-npm run setup
-```
+One-time setup:
 
-It adds Expo Router and its companion packages at the versions that match the Expo SDK. Once those files are committed, nobody needs to run it again.
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open the **SQL Editor**, paste the contents of `supabase/migrations/20261128000000_init.sql` and run it.
+3. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key (Project Settings → API keys). Never put the secret key in the app.
+4. Restart `npx expo start` so Expo picks up the new `.env`.
+
+`.env` is git-ignored. The publishable key is safe to ship in the app; row-level security is what protects the data.
 
 ## Tests
 
