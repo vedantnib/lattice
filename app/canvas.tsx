@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { DEFAULT_LABELS, addNode, connect, fitToScreen, identityCamera, screenToWorld, type Camera } from '../src/core/diagram/editor';
+import { DEFAULT_LABELS, NODE_H, addNode, connect, fitToScreen, identityCamera, screenToWorld, type Camera } from '../src/core/diagram/editor';
 import { COMPONENT_KINDS, emptyDiagram, type ComponentKind, type DiagramDoc } from '../src/core/diagram/types';
 import { loadLatestDiagram, saveDiagram } from '../src/lib/diagramRepo';
 import { describeProgressError } from '../src/lib/progressRepo';
@@ -65,9 +65,12 @@ export default function CanvasTest() {
   const addThirty = () => {
     let next = doc;
     const start = next.nodes.length;
+    // Start below anything already on the canvas so the new grid doesn't overlap it.
+    const top = start > 0 ? Math.max(...next.nodes.map((n) => n.y)) + NODE_H + 100 : 60;
     for (let i = 0; i < 30; i++) {
-      next = addNode(next, COMPONENT_KINDS[i % COMPONENT_KINDS.length], { x: (i % 6) * 170 + 80, y: Math.floor(i / 6) * 110 + 60 }).doc;
-      if (i > 0) {
+      next = addNode(next, COMPONENT_KINDS[i % COMPONENT_KINDS.length], { x: (i % 6) * 170 + 80, y: top + Math.floor(i / 6) * 110 }).doc;
+      if (i % 6 > 0) {
+        // Chain boxes within a row only, so no arrows cut diagonally across the diagram.
         const r = connect(next, next.nodes[start + i - 1].id, next.nodes[start + i].id);
         if (r.ok) next = r.doc;
       }
@@ -96,7 +99,12 @@ export default function CanvasTest() {
 
   return (
     <View style={[styles.screen, { backgroundColor: t.bg }]}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.palette}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.paletteScroll}
+        contentContainerStyle={styles.palette}
+      >
         {COMPONENT_KINDS.map((kind) => (
           <Chip key={kind} label={`+ ${DEFAULT_LABELS[kind]}`} onPress={() => add(kind)} t={t} />
         ))}
@@ -152,7 +160,9 @@ function Chip({ label, onPress, active, t }: { label: string; onPress: () => voi
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: space.md, gap: space.sm },
-  palette: { gap: space.sm, paddingVertical: space.xs },
+  // Without flexGrow: 0 a horizontal ScrollView grows to fill the screen and stretches its chips.
+  paletteScroll: { flexGrow: 0 },
+  palette: { gap: space.sm, paddingVertical: space.xs, alignItems: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   hint: { fontSize: 13, lineHeight: 18 },
   canvasBox: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius, overflow: 'hidden' },
