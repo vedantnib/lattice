@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { ProgressProvider } from '../src/state/progress';
 import { useTheme } from '../src/ui/theme';
@@ -7,19 +8,23 @@ import { useTheme } from '../src/ui/theme';
 export default function RootLayout() {
   const t = useTheme();
   return (
-    <ProgressProvider>
-      <StatusBar style="auto" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: t.bg },
-          headerTintColor: t.text,
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: t.bg },
-        }}
-      >
-        <Stack.Screen name="index" options={{ title: 'Lattice' }} />
-        <Stack.Screen name="concept/[id]" options={{ title: '' }} />
-      </Stack>
-    </ProgressProvider>
+    // Gesture handler needs this at the root of the app for the canvas gestures to work.
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ProgressProvider>
+        <StatusBar style="auto" />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: t.bg },
+            headerTintColor: t.text,
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: t.bg },
+          }}
+        >
+          <Stack.Screen name="index" options={{ title: 'Lattice' }} />
+          <Stack.Screen name="concept/[id]" options={{ title: '' }} />
+          <Stack.Screen name="canvas" options={{ title: 'Canvas test' }} />
+        </Stack>
+      </ProgressProvider>
+    </GestureHandlerRootView>
   );
 }
