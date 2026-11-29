@@ -64,7 +64,10 @@ One-time setup:
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open the **SQL Editor**, paste the contents of `supabase/migrations/20261128000000_init.sql` and run it.
 3. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key (Project Settings → API keys). Never put the secret key in the app.
-4. Restart `npx expo start` so Expo picks up the new `.env`.
+4. Under **Authentication**, turn on **anonymous sign-ins**. Students start as guests, so the app signs them in anonymously on first launch.
+5. Restart `npx expo start` so Expo picks up the new `.env`.
+
+Without a `.env` the app still runs, but progress is kept in memory only and the concept map shows a warning.
 
 `.env` is git-ignored. The publishable key is safe to ship in the app; row-level security is what protects the data.
 
