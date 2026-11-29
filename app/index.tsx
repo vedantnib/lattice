@@ -1,7 +1,7 @@
 // Concept map: every concept in learning order with its state.
 
 import { useRouter } from 'expo-router';
-import { Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { catalog } from '../content';
 import { canOpen, conceptStatuses, type ConceptState } from '../src/core/progress/unlock';
@@ -13,10 +13,19 @@ const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title
 export default function ConceptMap() {
   const t = useTheme();
   const router = useRouter();
-  const { completed, resetProgress } = useProgress();
+  const { completed, status, error, resetProgress } = useProgress();
   const statuses = conceptStatuses(catalog, completed);
   const done = statuses.filter((s) => s.state === 'completed').length;
   const total = statuses.filter((s) => s.state !== 'coming_soon').length;
+
+  if (status === 'loading') {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={t.accent} />
+        <Text style={[styles.sub, { color: t.muted, marginTop: space.md }]}>Loading your progress…</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
@@ -24,6 +33,12 @@ export default function ConceptMap() {
       <Text style={[styles.sub, { color: t.muted }]}>
         {done} of {total} concepts completed
       </Text>
+
+      {error && (
+        <View style={[styles.banner, { backgroundColor: t.warningBg }]} accessibilityRole="alert">
+          <Text style={[styles.bannerText, { color: t.warning }]}>{error}</Text>
+        </View>
+      )}
 
       {statuses.map((s) => {
         const concept = catalog.concepts.find((c) => c.id === s.id)!;
@@ -87,5 +102,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, marginTop: space.xs },
   badge: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  banner: { borderRadius: radius, padding: space.md },
+  bannerText: { fontSize: 14, lineHeight: 20 },
   resetWrap: { width: '75%', alignSelf: 'center', marginTop: space.lg, paddingVertical: space.sm, marginLeft: space.lg, marginRight:space.lg }
 });
