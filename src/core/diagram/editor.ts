@@ -130,6 +130,21 @@ export function moveNode(doc: DiagramDoc, id: string, topLeft: Point): DiagramDo
   };
 }
 
+export const MAX_LABEL_LENGTH = 30;
+
+/**
+ * Renames a node. Whitespace is tidied and the label capped at MAX_LABEL_LENGTH; an empty
+ * label falls back to the component's default name (e.g. "Cache"), so a box is never blank.
+ */
+export function renameNode(doc: DiagramDoc, id: string, label: string): DiagramDoc {
+  const node = doc.nodes.find((n) => n.id === id);
+  if (!node) return doc;
+  const clean = label.replace(/\s+/g, ' ').trim().slice(0, MAX_LABEL_LENGTH).trim();
+  const next = clean || DEFAULT_LABELS[node.kind];
+  if (next === node.label) return doc;
+  return { ...doc, nodes: doc.nodes.map((n) => (n.id === id ? { ...n, label: next } : n)) };
+}
+
 /** Moves a node to the top of the drawing order (so it renders above the others while dragged). */
 export function bringToFront(doc: DiagramDoc, id: string): DiagramDoc {
   const node = doc.nodes.find((n) => n.id === id);
