@@ -30,7 +30,8 @@ import {
 import type { ComponentKind, DiagramDoc } from '../../models';
 import { useTheme, type Theme } from '../theme';
 
-export type CanvasMode = 'move' | 'connect' | 'delete';
+/** 'view' is read-only: two fingers pan, pinch zooms, one finger is left for scrolling the page. */
+export type CanvasMode = 'move' | 'connect' | 'delete' | 'view';
 
 export interface DiagramCanvasProps {
   doc: DiagramDoc;
@@ -64,10 +65,10 @@ export function DiagramCanvas(props: DiagramCanvasProps) {
   useEffect(() => setSource(null), [props.mode]);
 
   const gesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .runOnJS(true)
-      .minDistance(4)
-      .maxPointers(1)
+    // A view-only canvas usually sits inside a ScrollView, so it leaves one-finger drags to the page.
+    const viewOnly = latest.current.mode === 'view';
+    const basePan = Gesture.Pan().runOnJS(true).minDistance(4);
+    const pan = (viewOnly ? basePan.minPointers(2) : basePan.maxPointers(1))
       .onStart((e) => {
         const { doc, camera, mode, onDocChange } = latest.current;
         startCamera.current = camera;
@@ -188,7 +189,8 @@ export function DiagramCanvas(props: DiagramCanvasProps) {
                     width: NODE_W * camera.scale,
                     height: h,
                     lineHeight: h,
-                    fontSize: 13 * camera.scale,
+                    // Never smaller than 9pt, so zoomed-out diagrams stay readable.
+                    fontSize: Math.max(9, 13 * camera.scale),
                     color: kindColors(n.kind, t).fg,
                   },
                 ]}

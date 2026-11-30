@@ -24,6 +24,7 @@ export default function RootLayout() {
         >
           <Stack.Screen name="index" options={{ title: 'Lattice' }} />
           <Stack.Screen name="concept/[id]" options={{ title: '' }} />
+          <Stack.Screen name="practice/[conceptId]" options={{ title: 'Practice' }} />
           <Stack.Screen name="canvas" options={{ title: 'Canvas test' }} />
         </Stack>
       </ProgressProvider>

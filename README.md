@@ -10,7 +10,9 @@ One codebase (Expo + React Native + TypeScript) ships to iOS, Android and web.
 - **`src/core/`**: pure logic with no React Native imports: content validation, unlocking, and the diagram editor. Runs in tests and could run in Supabase edge functions.
 - **`src/lib/`**: Supabase access (content, progress, diagrams, answer attempts).
 - **`src/state/`**: React providers: `ContentProvider` (lessons, cached on the device for offline use) and `ProgressProvider` (guest sign-in and completed concepts).
-- **`app/`**: screens: concept map, lesson, canvas test.
+- **`app/`**: screens: concept map, lesson, practice (draw → compare → self-grade), canvas test.
+
+The learning loop: read a lesson → answer a check question from the lesson's bank → draw a design for the practice problem → compare with the reference and tick the rubric → the concept is complete and the next ones unlock.
 
 Content lives in the database, not in the app. Screens never import lessons; they read them from `useContent()`.
 
