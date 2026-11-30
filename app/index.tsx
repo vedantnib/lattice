@@ -72,6 +72,9 @@ export default function ConceptMap() {
         onPress={() => resetProgress()} 
         disabled={completed.size <= 0}/>
       </View>
+      <Pressable onPress={() => router.push('/canvas')} accessibilityRole="link" style={styles.canvasLink}>
+        <Text style={[styles.meta, { color: t.accent, textAlign: 'center' }]}>Try the canvas (test)</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -103,6 +106,7 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: space.sm, paddingVertical: 2, borderRadius: 999 },
   badgeText: { fontSize: 12, fontWeight: '600' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  canvasLink: { alignSelf: 'center', padding: space.md },
   banner: { borderRadius: radius, padding: space.md },
   bannerText: { fontSize: 14, lineHeight: 20 },
   resetWrap: { width: '75%', alignSelf: 'center', marginTop: space.lg, paddingVertical: space.sm, marginLeft: space.lg, marginRight:space.lg }
