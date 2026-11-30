@@ -8,7 +8,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { ConceptId } from '../core/content/types';
+import type { ConceptId } from '../models';
 import { describeProgressError, supabaseProgressRepo, type ProgressRepo } from '../lib/progressRepo';
 import { supabase } from '../lib/supabase';
 

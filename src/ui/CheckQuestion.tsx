@@ -1,10 +1,19 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { CheckQuestion as Question } from '../core/content/types';
+import type { Question } from '../models';
 import { radius, space, useTheme } from './theme';
 
-export function CheckQuestion({ question, onCorrect }: { question: Question; onCorrect: () => void }) {
+export function CheckQuestion({
+  question,
+  onCorrect,
+  onAnswer,
+}: {
+  question: Question;
+  onCorrect: () => void;
+  /** Called for every option picked, right or wrong (used to record attempts). */
+  onAnswer?: (chosenIndex: number) => void;
+}) {
   const t = useTheme();
   const [picked, setPicked] = useState<number | null>(null);
   const answered = picked !== null;
@@ -13,6 +22,7 @@ export function CheckQuestion({ question, onCorrect }: { question: Question; onC
   const choose = (i: number) => {
     if (answered && correct) return; // locked in once right
     setPicked(i);
+    onAnswer?.(i);
     if (i === question.answerIndex) onCorrect();
   };
 

@@ -3,26 +3,37 @@
 import { useRouter } from 'expo-router';
 import { ActivityIndicator, Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { catalog } from '../content';
 import { canOpen, conceptStatuses, type ConceptState } from '../src/core/progress/unlock';
+import { useContent } from '../src/state/content';
 import { useProgress } from '../src/state/progress';
 import { radius, space, useTheme, type Theme } from '../src/ui/theme';
-
-const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title ?? id;
 
 export default function ConceptMap() {
   const t = useTheme();
   const router = useRouter();
+  const { catalog, status: contentStatus, error: contentError, stale, reload } = useContent();
   const { completed, status, error, resetProgress } = useProgress();
   const statuses = conceptStatuses(catalog, completed);
   const done = statuses.filter((s) => s.state === 'completed').length;
   const total = statuses.filter((s) => s.state !== 'coming_soon').length;
+  const titleOf = (id: string) => catalog.concepts.find((c) => c.id === id)?.title ?? id;
 
-  if (status === 'loading') {
+  if (contentStatus === 'error') {
+    return (
+      <View style={styles.center}>
+        <Text style={[styles.sub, { color: t.text, textAlign: 'center' }]}>{contentError}</Text>
+        <Button title="Try again" onPress={reload} />
+      </View>
+    );
+  }
+
+  if (contentStatus === 'loading' || status === 'loading') {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={t.accent} />
-        <Text style={[styles.sub, { color: t.muted, marginTop: space.md }]}>Loading your progress…</Text>
+        <Text style={[styles.sub, { color: t.muted, marginTop: space.md }]}>
+          {contentStatus === 'loading' ? 'Loading lessons…' : 'Loading your progress…'}
+        </Text>
       </View>
     );
   }
@@ -34,6 +45,11 @@ export default function ConceptMap() {
         {done} of {total} concepts completed
       </Text>
 
+      {stale && (
+        <View style={[styles.banner, { backgroundColor: t.warningBg }]} accessibilityRole="alert">
+          <Text style={[styles.bannerText, { color: t.warning }]}>Showing saved lessons. {contentError}</Text>
+        </View>
+      )}
       {error && (
         <View style={[styles.banner, { backgroundColor: t.warningBg }]} accessibilityRole="alert">
           <Text style={[styles.bannerText, { color: t.warning }]}>{error}</Text>
@@ -59,11 +75,11 @@ export default function ConceptMap() {
               <Text style={[styles.title, { color: t.text }]}>{concept.title}</Text>
               <StateBadge state={s.state} t={t} />
             </View>
-            <Text style={[styles.summary, { color: t.muted }]}>{concept.lesson.summary}</Text>
+            <Text style={[styles.summary, { color: t.muted }]}>{concept.summary}</Text>
             {s.state === 'locked' && (
               <Text style={[styles.meta, { color: t.muted }]}>Finish {s.missing.map(titleOf).join(', ')} first</Text>
             )}
-            {open && <Text style={[styles.meta, { color: t.muted }]}>{concept.lesson.minutes} min</Text>}
+            {open && concept.lesson && <Text style={[styles.meta, { color: t.muted }]}>{concept.lesson.minutes} min</Text>}
           </Pressable>
         );
       })}

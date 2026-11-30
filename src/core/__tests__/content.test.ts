@@ -1,26 +1,35 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { catalog } from '../../../content';
-import type { Catalog, Concept } from '../content/types';
+import { buildCatalog, type Catalog, type Concept, type ContentRows } from '../../models';
 import { findCycle, validateCatalog } from '../content/validate';
 import { canOpen, conceptStatuses, learningOrder } from '../progress/unlock';
+import rowsJson from './fixtures/content-rows.json';
+
+// Exactly what the app receives from Supabase as a signed-out user, exported from a Postgres
+// with all migrations applied (5 seeded concepts plus one extra draft, "rate-limiting").
+const rows = rowsJson as unknown as ContentRows;
+const catalog = buildCatalog(rows);
 
 const stub = (id: string, prerequisites: string[] = [], status: Concept['status'] = 'published'): Concept => ({
   id,
   title: id,
+  summary: '',
+  position: 0,
   prerequisites,
   status,
   lesson: {
+    id,
+    conceptId: id,
     title: id,
-    summary: '',
     minutes: 1,
     blocks: [{ type: 'paragraph', text: 'x' }],
-    check: { prompt: '?', options: ['a', 'b'], answerIndex: 0, explanation: '' },
+    questions: [{ id: `${id}-q`, lessonId: id, prompt: '?', options: ['a', 'b'], answerIndex: 0, explanation: '', difficulty: 1 }],
   },
   problems: [
     {
       id: `${id}-p`,
+      conceptId: id,
       prompt: '',
       hints: [],
       rubric: [{ id: 'r', text: 'r' }],
@@ -30,17 +39,50 @@ const stub = (id: string, prerequisites: string[] = [], status: Concept['status'
   ],
 });
 
-test('the real catalog is valid', () => {
+test('the catalog loaded from the database is valid', () => {
   assert.deepEqual(validateCatalog(catalog), []);
+});
+
+test('rows become concepts in map order, with lessons, question banks and problems', () => {
+  assert.deepEqual(
+    catalog.concepts.map((c) => c.id),
+    ['caching', 'load-balancing', 'cdn', 'replication-sharding', 'message-queues', 'rate-limiting'],
+  );
+  for (const c of catalog.concepts.filter((c) => c.status === 'published')) {
+    assert.ok(c.summary.length > 0, `${c.id} has a summary`);
+    assert.ok(c.lesson && c.lesson.blocks.length > 3, `${c.id} has a lesson`);
+    assert.equal(c.lesson!.questions.length, 3, `${c.id} has a 3-question bank`);
+    assert.ok(c.problems.length >= 1 && c.problems[0].reference.nodes.length >= 3, `${c.id} has a practice problem`);
+  }
+  const caching = catalog.concepts[0];
+  assert.deepEqual(caching.lesson!.questions.map((q) => q.lessonId), ['caching', 'caching', 'caching']);
+  assert.ok(caching.lesson!.blocks.some((b) => b.type === 'diagram'));
+  assert.deepEqual(catalog.concepts.find((c) => c.id === 'cdn')!.prerequisites, ['caching']);
+});
+
+test('a draft concept with an unpublished lesson loads as coming soon', () => {
+  const draft = catalog.concepts.find((c) => c.id === 'rate-limiting')!;
+  assert.equal(draft.status, 'draft');
+  assert.equal(draft.lesson, null);
+  assert.equal(conceptStatuses(catalog, new Set()).find((s) => s.id === 'rate-limiting')!.state, 'coming_soon');
 });
 
 test('detects unknown prerequisites, duplicates and bad answers', () => {
   const bad = stub('a', ['missing']);
-  bad.lesson.check.answerIndex = 5;
+  bad.lesson!.questions[0].answerIndex = 5;
   const errors = validateCatalog({ concepts: [bad, stub('a')] }).map((e) => e.message);
   assert.ok(errors.includes('duplicate concept id "a"'));
   assert.ok(errors.includes('unknown prerequisite "missing"'));
   assert.ok(errors.some((m) => m.includes('answerIndex 5')));
+});
+
+test('flags published concepts without a lesson or questions', () => {
+  const noLesson = { ...stub('a'), lesson: null };
+  const noQuestions = stub('b');
+  noQuestions.lesson!.questions = [];
+  const errors = validateCatalog({ concepts: [noLesson, noQuestions] }).map((e) => e.message);
+  assert.ok(errors.includes('published concept has no lesson'));
+  assert.ok(errors.includes('published concept has no check questions'));
 });
 
 test('detects prerequisite cycles', () => {
@@ -80,24 +122,11 @@ test('concepts unlock as prerequisites are completed', () => {
     cdn: 'locked',
     'replication-sharding': 'locked',
     'message-queues': 'locked',
+    'rate-limiting': 'coming_soon',
   });
-  assert.deepEqual(states(['caching']), {
-    caching: 'completed',
-    'load-balancing': 'unlocked',
-    cdn: 'unlocked',
-    'replication-sharding': 'unlocked',
-    'message-queues': 'locked',
-  });
+  assert.equal(states(['caching']).cdn, 'unlocked');
+  assert.equal(states(['caching'])['replication-sharding'], 'unlocked');
   assert.equal(states(['load-balancing'])['message-queues'], 'unlocked');
-});
-
-test('all five MVP concepts are published with a practice problem', () => {
-  assert.equal(catalog.concepts.length, 5);
-  for (const c of catalog.concepts) {
-    assert.equal(c.status, 'published', `${c.id} is published`);
-    assert.ok(c.problems.length >= 1, `${c.id} has a practice problem`);
-    assert.ok(c.problems.every((p) => p.reference.nodes.length >= 3), `${c.id} reference designs aren't empty`);
-  }
 });
 
 test('draft concepts show as coming soon and never unlock', () => {

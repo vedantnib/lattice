@@ -1,7 +1,7 @@
-// Catches content mistakes at build/test time instead of in front of a student.
+// Catches content mistakes before they reach a student: in tests, and at runtime after the
+// catalog is loaded from the database (broken concepts are reported, not rendered).
 
-import type { Catalog, Concept } from './types';
-import type { DiagramDoc } from '../diagram/types';
+import type { Catalog, Concept, DiagramDoc } from '../../models';
 
 export interface ValidationError {
   conceptId?: string;
@@ -40,15 +40,20 @@ function validateConcept(c: Concept): ValidationError[] {
   const errors: ValidationError[] = [];
   const err = (message: string) => errors.push({ conceptId: c.id, message });
 
-  const { check } = c.lesson;
-  if (check.options.length < 2) err('check question needs at least 2 options');
-  if (!Number.isInteger(check.answerIndex) || check.answerIndex < 0 || check.answerIndex >= check.options.length) {
-    err(`check question answerIndex ${check.answerIndex} is out of range`);
+  if (c.status === 'published') {
+    if (!c.lesson) err('published concept has no lesson');
+    else {
+      if (c.lesson.blocks.length === 0) err('published concept has an empty lesson');
+      if (c.lesson.questions.length === 0) err('published concept has no check questions');
+    }
+    if (c.problems.length === 0) err('published concept has no practice problems');
   }
 
-  if (c.status === 'published') {
-    if (c.lesson.blocks.length === 0) err('published concept has an empty lesson');
-    if (c.problems.length === 0) err('published concept has no practice problems');
+  for (const q of c.lesson?.questions ?? []) {
+    if (q.options.length < 2) err(`question "${q.id}" needs at least 2 options`);
+    if (!Number.isInteger(q.answerIndex) || q.answerIndex < 0 || q.answerIndex >= q.options.length) {
+      err(`question "${q.id}" answerIndex ${q.answerIndex} is out of range`);
+    }
   }
 
   const problemIds = new Set<string>();
@@ -59,11 +64,27 @@ function validateConcept(c: Concept): ValidationError[] {
     for (const msg of validateDiagram(p.reference)) err(`problem "${p.id}" reference: ${msg}`);
   }
 
-  for (const b of c.lesson.blocks) {
+  for (const b of c.lesson?.blocks ?? []) {
     if (b.type === 'diagram') for (const msg of validateDiagram(b.diagram)) err(`lesson diagram: ${msg}`);
   }
 
   return errors;
+}
+
+/**
+ * Content comes from the database and is edited by hand, so a mistake must not crash a screen.
+ * Concepts with errors (or in a prerequisite cycle) are downgraded to drafts, which show as
+ * "coming soon". Returns the safe catalog plus the errors, for logging.
+ */
+export function sanitizeCatalog(catalog: Catalog): { catalog: Catalog; errors: ValidationError[] } {
+  const errors = validateCatalog(catalog);
+  const broken = new Set(errors.map((e) => e.conceptId).filter((id): id is string => !!id));
+  for (const id of findCycle(catalog.concepts) ?? []) broken.add(id);
+  if (broken.size === 0) return { catalog, errors };
+  return {
+    catalog: { concepts: catalog.concepts.map((c) => (broken.has(c.id) ? { ...c, status: 'draft' as const } : c)) },
+    errors,
+  };
 }
 
 export function validateDiagram(d: DiagramDoc): string[] {

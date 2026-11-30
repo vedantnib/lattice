@@ -1,0 +1,1352 @@
+{
+ "concepts": [
+  {
+   "id": "caching",
+   "title": "Caching",
+   "summary": "Serve repeated reads from fast memory instead of the database.",
+   "position": 10,
+   "status": "published"
+  },
+  {
+   "id": "load-balancing",
+   "title": "Load balancing",
+   "summary": "Spread traffic across servers so no single one is overwhelmed.",
+   "position": 20,
+   "status": "published"
+  },
+  {
+   "id": "cdn",
+   "title": "CDNs",
+   "summary": "Copy static files to servers near your users so they load fast everywhere.",
+   "position": 30,
+   "status": "published"
+  },
+  {
+   "id": "replication-sharding",
+   "title": "Replication & sharding",
+   "summary": "Copy and split data so the database scales.",
+   "position": 40,
+   "status": "published"
+  },
+  {
+   "id": "message-queues",
+   "title": "Message queues",
+   "summary": "Hand slow work to background workers.",
+   "position": 50,
+   "status": "published"
+  },
+  {
+   "id": "rate-limiting",
+   "title": "Rate limiting",
+   "summary": "Protect services from too many requests.",
+   "position": 60,
+   "status": "draft"
+  }
+ ],
+ "prerequisites": [
+  {
+   "concept_id": "cdn",
+   "prerequisite_id": "caching"
+  },
+  {
+   "concept_id": "replication-sharding",
+   "prerequisite_id": "caching"
+  },
+  {
+   "concept_id": "message-queues",
+   "prerequisite_id": "load-balancing"
+  }
+ ],
+ "lessons": [
+  {
+   "id": "caching",
+   "concept_id": "caching",
+   "position": 0,
+   "title": "Caching: keep hot data close",
+   "minutes": 5,
+   "blocks": [
+    {
+     "text": "A cache is a small, fast store that sits in front of a slower one. When the same data is read again and again, the cache answers instead of the database, so reads get faster and the database does less work.",
+     "type": "paragraph"
+    },
+    {
+     "text": "Cache-aside, the pattern you will use most",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "The service checks the cache first.",
+      "On a hit, it returns the cached value.",
+      "On a miss, it reads the database, writes the value into the cache, then returns it."
+     ]
+    },
+    {
+     "type": "diagram",
+     "caption": "Cache-aside: the service talks to the cache first, the database only on a miss.",
+     "diagram": {
+      "edges": [
+       {
+        "id": "e1",
+        "to": "svc",
+        "from": "client"
+       },
+       {
+        "id": "e2",
+        "to": "cache",
+        "from": "svc",
+        "label": "1. check"
+       },
+       {
+        "id": "e3",
+        "to": "db",
+        "from": "svc",
+        "label": "2. on miss"
+       }
+      ],
+      "nodes": [
+       {
+        "x": 40,
+        "y": 120,
+        "id": "client",
+        "kind": "client",
+        "label": "Client"
+       },
+       {
+        "x": 200,
+        "y": 120,
+        "id": "svc",
+        "kind": "service",
+        "label": "Service"
+       },
+       {
+        "x": 360,
+        "y": 40,
+        "id": "cache",
+        "kind": "cache",
+        "label": "Cache"
+       },
+       {
+        "x": 360,
+        "y": 200,
+        "id": "db",
+        "kind": "database",
+        "label": "Database"
+       }
+      ],
+      "version": 1
+     }
+    },
+    {
+     "text": "Keeping the cache fresh",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "TTL: every entry expires after a set time. Simple, but data can be stale until it expires.",
+      "Invalidate on write: delete the cache entry whenever the database row changes.",
+      "Eviction: when memory fills up, drop entries. LRU (least recently used) is the usual default."
+     ]
+    },
+    {
+     "cons": [
+      "Data can be stale",
+      "One more system to run and monitor",
+      "Cold cache after a restart hits the DB hard"
+     ],
+     "pros": [
+      "Much faster reads",
+      "Less load on the database",
+      "Absorbs traffic spikes on popular items"
+     ],
+     "type": "tradeoffs"
+    },
+    {
+     "text": "In an interview, say what you cache, how it stays fresh (TTL or invalidation), and what happens on a miss. Naming the read/write ratio shows you know when caching is worth it.",
+     "tone": "interview",
+     "type": "callout"
+    }
+   ]
+  },
+  {
+   "id": "load-balancing",
+   "concept_id": "load-balancing",
+   "position": 0,
+   "title": "Load balancing: many servers, one front door",
+   "minutes": 5,
+   "blocks": [
+    {
+     "text": "One server can only handle so many requests. A load balancer sits in front of a group of identical servers and hands each incoming request to one of them. Clients only ever see the load balancer, so you can add or remove servers behind it without anyone noticing.",
+     "type": "paragraph"
+    },
+    {
+     "type": "diagram",
+     "caption": "Clients talk to the load balancer; it picks a healthy server for each request.",
+     "diagram": {
+      "edges": [
+       {
+        "id": "e1",
+        "to": "lb",
+        "from": "client"
+       },
+       {
+        "id": "e2",
+        "to": "s1",
+        "from": "lb"
+       },
+       {
+        "id": "e3",
+        "to": "s2",
+        "from": "lb"
+       },
+       {
+        "id": "e4",
+        "to": "s3",
+        "from": "lb"
+       }
+      ],
+      "nodes": [
+       {
+        "x": 40,
+        "y": 120,
+        "id": "client",
+        "kind": "client",
+        "label": "Client"
+       },
+       {
+        "x": 200,
+        "y": 120,
+        "id": "lb",
+        "kind": "load_balancer",
+        "label": "Load balancer"
+       },
+       {
+        "x": 380,
+        "y": 30,
+        "id": "s1",
+        "kind": "service",
+        "label": "Server 1"
+       },
+       {
+        "x": 380,
+        "y": 120,
+        "id": "s2",
+        "kind": "service",
+        "label": "Server 2"
+       },
+       {
+        "x": 380,
+        "y": 210,
+        "id": "s3",
+        "kind": "service",
+        "label": "Server 3"
+       }
+      ],
+      "version": 1
+     }
+    },
+    {
+     "text": "How it picks a server",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Round robin: take turns. Simple, and fine when requests cost about the same.",
+      "Least connections: send to the server with the fewest requests in flight. Better when some requests are slow.",
+      "Hashing: send the same user (or key) to the same server every time. Useful when a server keeps per-user data warm."
+     ]
+    },
+    {
+     "text": "Health checks and stateless servers",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "The load balancer pings each server regularly and stops sending traffic to one that fails, so a crash doesn’t take the app down.",
+      "This only works if servers are stateless: any server can handle any request. Keep sessions and uploads in a shared store (a cache, database or object storage), not on the server’s own disk or memory.",
+      "Layer 4 balancers route by IP and port and are very fast. Layer 7 balancers read HTTP, so they can route by path, like /api to one group and /images to another."
+     ]
+    },
+    {
+     "cons": [
+      "The load balancer can become a single point of failure (run two, or use a managed one)",
+      "Sticky sessions spread load unevenly",
+      "One more network hop"
+     ],
+     "pros": [
+      "Scale by adding servers",
+      "Survives a server crashing",
+      "Deploy one server at a time with no downtime"
+     ],
+     "type": "tradeoffs"
+    },
+    {
+     "text": "Say three things: the servers are stateless, health checks remove broken ones, and the load balancer itself is redundant. That covers most follow-up questions before they’re asked.",
+     "tone": "interview",
+     "type": "callout"
+    }
+   ]
+  },
+  {
+   "id": "cdn",
+   "concept_id": "cdn",
+   "position": 0,
+   "title": "CDNs: caching at the edge",
+   "minutes": 4,
+   "blocks": [
+    {
+     "text": "A content delivery network (CDN) is a cache spread across many cities. Static files like images, video and JavaScript are copied to edge servers, so a user in Mumbai downloads them from Mumbai, not from Virginia.",
+     "type": "paragraph"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "The first request in a region misses and the edge fetches the file from your origin (often object storage).",
+      "Later requests in that region are served from the edge.",
+      "Cache-Control headers decide how long the edge keeps each file."
+     ]
+    },
+    {
+     "cons": [
+      "Changing a file means invalidating or versioning it",
+      "Costs money per GB",
+      "Little help for personalized data"
+     ],
+     "pros": [
+      "Lower latency worldwide",
+      "Takes most bandwidth off your servers",
+      "Helps absorb traffic spikes"
+     ],
+     "type": "tradeoffs"
+    },
+    {
+     "text": "Put a version or hash in file names (logo.3f9a.png). A new name is a new file, so you never wait for an old copy to expire.",
+     "tone": "tip",
+     "type": "callout"
+    }
+   ]
+  },
+  {
+   "id": "replication-sharding",
+   "concept_id": "replication-sharding",
+   "position": 0,
+   "title": "Replication & sharding: when one database isn’t enough",
+   "minutes": 6,
+   "blocks": [
+    {
+     "text": "Eventually one database machine runs out of room: too many reads, too many writes, or too much data. Replication and sharding are the two ways out, and they solve different problems.",
+     "type": "paragraph"
+    },
+    {
+     "text": "Replication: copies of the same data",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "One leader takes all the writes and streams every change to followers (replicas).",
+      "Reads can go to any replica, so read capacity grows with each copy you add.",
+      "If the leader dies, a follower is promoted, so the database keeps running.",
+      "Catch: replicas lag slightly behind. A user can save a change, read from a replica and not see it yet. Send a user’s own reads to the leader right after they write."
+     ]
+    },
+    {
+     "type": "diagram",
+     "caption": "Writes go to the leader; replicas copy it and serve reads.",
+     "diagram": {
+      "edges": [
+       {
+        "id": "e1",
+        "to": "leader",
+        "from": "svc",
+        "label": "writes"
+       },
+       {
+        "id": "e2",
+        "to": "r1",
+        "from": "leader",
+        "label": "copies"
+       },
+       {
+        "id": "e3",
+        "to": "r2",
+        "from": "leader",
+        "label": "copies"
+       },
+       {
+        "id": "e4",
+        "to": "r2",
+        "from": "svc",
+        "label": "reads"
+       }
+      ],
+      "nodes": [
+       {
+        "x": 40,
+        "y": 120,
+        "id": "svc",
+        "kind": "service",
+        "label": "Service"
+       },
+       {
+        "x": 220,
+        "y": 40,
+        "id": "leader",
+        "kind": "database",
+        "label": "Leader"
+       },
+       {
+        "x": 400,
+        "y": 120,
+        "id": "r1",
+        "kind": "database",
+        "label": "Replica 1"
+       },
+       {
+        "x": 400,
+        "y": 210,
+        "id": "r2",
+        "kind": "database",
+        "label": "Replica 2"
+       }
+      ],
+      "version": 1
+     }
+    },
+    {
+     "text": "Sharding: splitting the data",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Each shard holds part of the data, chosen by a shard key, for example users A–M on shard 1 and N–Z on shard 2.",
+      "Writes and storage now spread across machines, which replication alone can’t do.",
+      "Pick a key that spreads load evenly and keeps data you read together on one shard. A bad key creates a \"hot\" shard that does all the work.",
+      "Queries across shards (joins, global counts) get slow and complicated, and moving data between shards is painful. Consistent hashing reduces how much data moves when you add a shard."
+     ]
+    },
+    {
+     "cons": [
+      "Replicas can return slightly old data",
+      "Cross-shard queries are hard",
+      "Re-sharding later is a big project"
+     ],
+     "pros": [
+      "Replication: more reads and automatic failover",
+      "Sharding: more writes and more storage",
+      "Each machine stays small and manageable"
+     ],
+     "type": "tradeoffs"
+    },
+    {
+     "text": "Scale in order: cache, then read replicas, then shard only when writes or data size outgrow one leader. When you do shard, say your shard key out loud and why it avoids hot shards.",
+     "tone": "interview",
+     "type": "callout"
+    }
+   ]
+  },
+  {
+   "id": "message-queues",
+   "concept_id": "message-queues",
+   "position": 0,
+   "title": "Message queues: do slow work later",
+   "minutes": 5,
+   "blocks": [
+    {
+     "text": "Some work is too slow to do while a user waits: sending emails, resizing images, transcoding video. A message queue lets the API write a small \"job\" message and reply right away. Separate workers pick jobs off the queue and do the slow part in the background.",
+     "type": "paragraph"
+    },
+    {
+     "type": "diagram",
+     "caption": "The API adds a job and returns; workers take jobs from the queue at their own pace.",
+     "diagram": {
+      "edges": [
+       {
+        "id": "e1",
+        "to": "api",
+        "from": "client"
+       },
+       {
+        "id": "e2",
+        "to": "q",
+        "from": "api",
+        "label": "add job"
+       },
+       {
+        "id": "e3",
+        "to": "w1",
+        "from": "q"
+       },
+       {
+        "id": "e4",
+        "to": "w2",
+        "from": "q"
+       }
+      ],
+      "nodes": [
+       {
+        "x": 40,
+        "y": 120,
+        "id": "client",
+        "kind": "client",
+        "label": "Client"
+       },
+       {
+        "x": 200,
+        "y": 120,
+        "id": "api",
+        "kind": "service",
+        "label": "API"
+       },
+       {
+        "x": 360,
+        "y": 120,
+        "id": "q",
+        "kind": "queue",
+        "label": "Queue"
+       },
+       {
+        "x": 520,
+        "y": 60,
+        "id": "w1",
+        "kind": "service",
+        "label": "Worker 1"
+       },
+       {
+        "x": 520,
+        "y": 180,
+        "id": "w2",
+        "kind": "service",
+        "label": "Worker 2"
+       }
+      ],
+      "version": 1
+     }
+    },
+    {
+     "text": "What a queue gives you",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Fast responses: the user isn’t stuck waiting for slow work.",
+      "Spike absorption: a burst of jobs waits in the queue instead of overwhelming the workers.",
+      "Independent scaling: add workers when the queue gets long, remove them when it’s empty.",
+      "Retries: if a worker crashes mid-job, the message goes back on the queue for another worker."
+     ]
+    },
+    {
+     "text": "Rules that keep it safe",
+     "type": "heading"
+    },
+    {
+     "type": "bullets",
+     "items": [
+      "Most queues deliver at least once, so the same job can arrive twice. Make workers idempotent: running a job twice must have the same effect as once.",
+      "Send jobs that keep failing to a dead-letter queue, so one bad message doesn’t block everything behind it.",
+      "Don’t assume order. Many queues only keep order within a partition, if at all.",
+      "Queue vs pub/sub: a queue gives each job to one worker; pub/sub gives each event to every subscriber."
+     ]
+    },
+    {
+     "cons": [
+      "Work finishes later, so users need status updates",
+      "Duplicates and retries need careful design",
+      "Another system to run and monitor"
+     ],
+     "pros": [
+      "Users get fast responses",
+      "Handles traffic spikes gracefully",
+      "Workers scale and fail independently"
+     ],
+     "type": "tradeoffs"
+    },
+    {
+     "text": "When you add a queue, also say how the user finds out the job is done (polling, a push notification or a webhook) and how you handle duplicates. Interviewers almost always ask both.",
+     "tone": "interview",
+     "type": "callout"
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "id": "de11b784-7554-4fc2-b2ec-d38c08dcce64",
+   "lesson_id": "caching",
+   "position": 0,
+   "prompt": "With cache-aside, what happens when the requested item is not in the cache?",
+   "options": [
+    "The request fails and the client retries",
+    "The service reads the database, stores the result in the cache, and returns it",
+    "The cache fetches the item from the database by itself",
+    "The service returns an empty response until the cache warms up"
+   ],
+   "answer_index": 1,
+   "explanation": "In cache-aside the application owns the logic: on a miss it loads from the database and fills the cache. A cache that loads from the database by itself is a different pattern, called read-through.",
+   "difficulty": 1
+  },
+  {
+   "id": "c97ce7b1-b5b9-4606-ab9d-dc8b99c01be4",
+   "lesson_id": "caching",
+   "position": 1,
+   "prompt": "Which data is the best fit for a cache?",
+   "options": [
+    "A bank balance that must always be exact",
+    "A popular product page read thousands of times a minute",
+    "A one-time password that is used once",
+    "Rows that are written far more often than they are read"
+   ],
+   "answer_index": 1,
+   "explanation": "Caches pay off when the same data is read again and again and can be slightly out of date for a moment.",
+   "difficulty": 1
+  },
+  {
+   "id": "4dee6f3b-34ba-465c-9bcb-0297f618a8e6",
+   "lesson_id": "caching",
+   "position": 2,
+   "prompt": "The cache is full. Which eviction policy drops the entry that has gone unused the longest?",
+   "options": [
+    "FIFO",
+    "LRU",
+    "TTL",
+    "Write-through"
+   ],
+   "answer_index": 1,
+   "explanation": "LRU means least recently used. FIFO evicts by insertion order, and TTL expires entries by age, not by use.",
+   "difficulty": 2
+  },
+  {
+   "id": "c64badbf-f037-49f9-8c35-003530a42747",
+   "lesson_id": "load-balancing",
+   "position": 0,
+   "prompt": "Why should the servers behind a load balancer be stateless?",
+   "options": [
+    "Stateless servers use less memory, so they are cheaper",
+    "Any server can handle any request, so traffic can go anywhere and servers can be added or removed freely",
+    "Load balancers can only connect to stateless servers",
+    "It makes each individual request faster"
+   ],
+   "answer_index": 1,
+   "explanation": "If a server keeps a user’s session in its own memory, that user is stuck with that server, and losing it loses their session. With state in a shared store, the load balancer is free to route each request anywhere.",
+   "difficulty": 1
+  },
+  {
+   "id": "c05cec6a-2d0b-4335-9d59-13abb9f20e01",
+   "lesson_id": "load-balancing",
+   "position": 1,
+   "prompt": "A server behind the load balancer crashes. What stops users from being sent to it?",
+   "options": [
+    "Clients retry until they reach a different server",
+    "Health checks: the load balancer stops routing to servers that fail them",
+    "The database redirects the requests",
+    "Nothing; users see errors until the server restarts"
+   ],
+   "answer_index": 1,
+   "explanation": "The load balancer checks each server regularly and takes failing ones out of rotation until they recover.",
+   "difficulty": 1
+  },
+  {
+   "id": "2f115c4f-06c2-48ba-a72f-2aa49263fbc3",
+   "lesson_id": "load-balancing",
+   "position": 2,
+   "prompt": "You want /api requests to go to one group of servers and /images to another. What do you need?",
+   "options": [
+    "A layer 4 load balancer",
+    "A layer 7 load balancer",
+    "Round robin",
+    "Sticky sessions"
+   ],
+   "answer_index": 1,
+   "explanation": "A layer 7 load balancer reads the HTTP request, so it can route by path. Layer 4 only sees IP addresses and ports.",
+   "difficulty": 2
+  },
+  {
+   "id": "d1c98be7-aa59-48b7-a06f-180ade480f84",
+   "lesson_id": "cdn",
+   "position": 0,
+   "prompt": "Which content benefits most from a CDN?",
+   "options": [
+    "A user’s private account balance",
+    "Product images shown to every visitor",
+    "A write-heavy chat message stream",
+    "Admin-only reports generated on demand"
+   ],
+   "answer_index": 1,
+   "explanation": "CDNs shine for content that is the same for many users and changes rarely, like product images.",
+   "difficulty": 1
+  },
+  {
+   "id": "6843663b-b9d5-4db0-8b57-e7f0ef063331",
+   "lesson_id": "cdn",
+   "position": 1,
+   "prompt": "You replaced logo.png, but users still see the old logo for hours. What is the cleanest fix for next time?",
+   "options": [
+    "Turn the CDN off",
+    "Put a version or hash in the file name, like logo.3f9a.png",
+    "Set every cache lifetime to zero",
+    "Ask users to clear their browser cache"
+   ],
+   "answer_index": 1,
+   "explanation": "A new file name is a new file, so the CDN fetches it right away while the old one can stay cached forever.",
+   "difficulty": 1
+  },
+  {
+   "id": "7bf992ed-1ac4-4938-a3c9-25dfe2ccde25",
+   "lesson_id": "cdn",
+   "position": 2,
+   "prompt": "A user in Tokyo requests an image that no Tokyo edge server has yet. What happens?",
+   "options": [
+    "The request fails",
+    "The edge fetches it from the origin, serves it, and keeps a copy for later requests",
+    "Every future request from Tokyo goes to the origin",
+    "The CDN serves a placeholder image"
+   ],
+   "answer_index": 1,
+   "explanation": "The first request in a region is a cache miss. After that, nearby users get the copy from the edge.",
+   "difficulty": 1
+  },
+  {
+   "id": "2012484e-2ee6-4f3d-92c0-ea33e2bf3528",
+   "lesson_id": "replication-sharding",
+   "position": 0,
+   "prompt": "Reads are fine, but write volume is now more than one database machine can handle. What helps most?",
+   "options": [
+    "Add more read replicas",
+    "Put a cache in front of the database",
+    "Shard the data across several leaders by a good key",
+    "Give cached entries a longer TTL"
+   ],
+   "answer_index": 2,
+   "explanation": "Replicas and caches only take reads off the leader; every write still lands on one machine. Sharding gives each shard its own leader, so writes spread out.",
+   "difficulty": 1
+  },
+  {
+   "id": "ef9bdd14-0484-4369-9526-30935f2e93e7",
+   "lesson_id": "replication-sharding",
+   "position": 1,
+   "prompt": "A user saves their profile, reloads straight away and sees the old version. What is the likely cause?",
+   "options": [
+    "The cache was cleared",
+    "Replica lag: the read went to a replica that had not received the write yet",
+    "The shard key is wrong",
+    "The leader lost the write"
+   ],
+   "answer_index": 1,
+   "explanation": "Replicas copy the leader with a small delay. Sending a user’s reads to the leader right after they write avoids this.",
+   "difficulty": 2
+  },
+  {
+   "id": "2df59abe-eaef-4b78-8216-d7425fb48a19",
+   "lesson_id": "replication-sharding",
+   "position": 2,
+   "prompt": "Which is the worst shard key for an orders table?",
+   "options": [
+    "customer_id",
+    "A hash of order_id",
+    "country, when most customers are in one country",
+    "A hash of customer_id"
+   ],
+   "answer_index": 2,
+   "explanation": "If most orders share one country, one shard gets most of the traffic. A good shard key spreads load evenly.",
+   "difficulty": 2
+  },
+  {
+   "id": "af9dccbc-44db-4c18-8589-4259f6b07119",
+   "lesson_id": "message-queues",
+   "position": 0,
+   "prompt": "Your queue delivers each message at least once. Why must the worker be idempotent?",
+   "options": [
+    "So it can process jobs in parallel",
+    "Because the same job may be delivered more than once, and doing it twice must not cause harm",
+    "So the queue can guarantee strict ordering",
+    "Because idempotent workers use less memory"
+   ],
+   "answer_index": 1,
+   "explanation": "\"At least once\" means a job can arrive twice, for example after a worker times out. If charging a card or sending an email runs twice, users notice. Idempotent workers, such as ones that check a job id before acting, make duplicates harmless.",
+   "difficulty": 1
+  },
+  {
+   "id": "c3bbac35-f948-46b7-92bc-ca50848b8141",
+   "lesson_id": "message-queues",
+   "position": 1,
+   "prompt": "One message crashes every worker that picks it up. What stops it from blocking the queue forever?",
+   "options": [
+    "Making the queue bigger",
+    "A dead-letter queue that takes messages after a few failed attempts",
+    "Adding more workers",
+    "Switching to pub/sub"
+   ],
+   "answer_index": 1,
+   "explanation": "After a set number of failures the message moves to a dead-letter queue, where you can inspect it without blocking everything else.",
+   "difficulty": 1
+  },
+  {
+   "id": "e097372a-8f93-4252-9ff3-dfce738c486b",
+   "lesson_id": "message-queues",
+   "position": 2,
+   "prompt": "Email, analytics and search all need to react to every new sign-up. Which fits?",
+   "options": [
+    "A work queue, so one worker handles each sign-up",
+    "Pub/sub, so every subscriber gets each event",
+    "A cache",
+    "A load balancer"
+   ],
+   "answer_index": 1,
+   "explanation": "A work queue gives each job to one worker. Pub/sub fans each event out to every subscriber.",
+   "difficulty": 2
+  }
+ ],
+ "problems": [
+  {
+   "id": "url-shortener-read-path",
+   "concept_id": "caching",
+   "position": 0,
+   "prompt": "Design the read path of a URL shortener. Each short link is created once and opened millions of times. Opening a link must be fast.",
+   "hints": [
+    "Reads vastly outnumber writes. What does that suggest?",
+    "Short codes never change once created. How long can a cached entry live?"
+   ],
+   "rubric": [
+    {
+     "id": "lb",
+     "text": "Puts a load balancer in front of several service instances"
+    },
+    {
+     "id": "cache",
+     "text": "Adds a cache between the service and the database"
+    },
+    {
+     "id": "aside",
+     "text": "Reads from the cache first and falls back to the database on a miss"
+    },
+    {
+     "id": "ttl",
+     "text": "Explains how entries expire or get evicted (long TTL plus LRU works here)"
+    }
+   ],
+   "reference": {
+    "edges": [
+     {
+      "id": "e1",
+      "to": "lb",
+      "from": "client"
+     },
+     {
+      "id": "e2",
+      "to": "svc",
+      "from": "lb"
+     },
+     {
+      "id": "e3",
+      "to": "cache",
+      "from": "svc",
+      "label": "get code"
+     },
+     {
+      "id": "e4",
+      "to": "db",
+      "from": "svc",
+      "label": "on miss"
+     }
+    ],
+    "nodes": [
+     {
+      "x": 40,
+      "y": 120,
+      "id": "client",
+      "kind": "client",
+      "label": "Browser"
+     },
+     {
+      "x": 180,
+      "y": 120,
+      "id": "lb",
+      "kind": "load_balancer",
+      "label": "Load balancer"
+     },
+     {
+      "x": 330,
+      "y": 120,
+      "id": "svc",
+      "kind": "service",
+      "label": "Redirect service"
+     },
+     {
+      "x": 480,
+      "y": 40,
+      "id": "cache",
+      "kind": "cache",
+      "label": "Redis"
+     },
+     {
+      "x": 480,
+      "y": 200,
+      "id": "db",
+      "kind": "database",
+      "label": "Links DB"
+     }
+    ],
+    "version": 1
+   },
+   "reference_notes": "Links never change, so cache entries can live a long time and LRU keeps the popular ones in memory. The database is only touched for rarely used links, which keeps its load small."
+  },
+  {
+   "id": "ticket-sale-spike",
+   "concept_id": "load-balancing",
+   "position": 0,
+   "prompt": "A ticket-booking API runs on a single server. It crashes whenever a big concert goes on sale. Redesign it to handle 10 times the traffic and keep working if one server dies.",
+   "hints": [
+    "What happens to logged-in users if the server holding their session goes away?",
+    "How does the system know a server has died?"
+   ],
+   "rubric": [
+    {
+     "id": "many",
+     "text": "Runs several identical service instances behind a load balancer"
+    },
+    {
+     "id": "health",
+     "text": "Uses health checks so traffic stops going to a failed server"
+    },
+    {
+     "id": "stateless",
+     "text": "Keeps services stateless, with sessions in a shared store such as Redis"
+    },
+    {
+     "id": "lb-ha",
+     "text": "Avoids a single point of failure at the load balancer (redundant or managed)"
+    }
+   ],
+   "reference": {
+    "edges": [
+     {
+      "id": "e1",
+      "to": "lb",
+      "from": "client"
+     },
+     {
+      "id": "e2",
+      "to": "s1",
+      "from": "lb"
+     },
+     {
+      "id": "e3",
+      "to": "s2",
+      "from": "lb"
+     },
+     {
+      "id": "e4",
+      "to": "s3",
+      "from": "lb"
+     },
+     {
+      "id": "e5",
+      "to": "sessions",
+      "from": "s2"
+     },
+     {
+      "id": "e6",
+      "to": "db",
+      "from": "s2"
+     }
+    ],
+    "nodes": [
+     {
+      "x": 40,
+      "y": 120,
+      "id": "client",
+      "kind": "client",
+      "label": "Browser"
+     },
+     {
+      "x": 200,
+      "y": 120,
+      "id": "lb",
+      "kind": "load_balancer",
+      "label": "Load balancer"
+     },
+     {
+      "x": 380,
+      "y": 30,
+      "id": "s1",
+      "kind": "service",
+      "label": "Booking API 1"
+     },
+     {
+      "x": 380,
+      "y": 120,
+      "id": "s2",
+      "kind": "service",
+      "label": "Booking API 2"
+     },
+     {
+      "x": 380,
+      "y": 210,
+      "id": "s3",
+      "kind": "service",
+      "label": "Booking API 3"
+     },
+     {
+      "x": 560,
+      "y": 60,
+      "id": "sessions",
+      "kind": "cache",
+      "label": "Session store"
+     },
+     {
+      "x": 560,
+      "y": 180,
+      "id": "db",
+      "kind": "database",
+      "label": "Bookings DB"
+     }
+    ],
+    "version": 1
+   },
+   "reference_notes": "Every Booking API instance talks to the same session store and database (only one set of arrows is drawn to keep it readable). Health checks drop a crashed instance within seconds, and because sessions live in Redis, users on that instance just land on another one. For the spike itself, add instances ahead of the sale or autoscale on CPU."
+  },
+  {
+   "id": "photo-app-images",
+   "concept_id": "cdn",
+   "position": 0,
+   "prompt": "A photo-sharing app has users on every continent and photos load slowly outside the US. Redesign how photos are stored and served.",
+   "hints": [
+    "Where do the photo files live today?",
+    "Photos never change after upload."
+   ],
+   "rubric": [
+    {
+     "id": "storage",
+     "text": "Stores photo files in object storage, not the database"
+    },
+    {
+     "id": "cdn",
+     "text": "Serves photos through a CDN with object storage as the origin"
+    },
+    {
+     "id": "split",
+     "text": "Keeps API calls (feeds, likes) on the normal service path"
+    },
+    {
+     "id": "cache-headers",
+     "text": "Uses long cache lifetimes because photos are immutable"
+    }
+   ],
+   "reference": {
+    "edges": [
+     {
+      "id": "e1",
+      "to": "cdn",
+      "from": "client",
+      "label": "photos"
+     },
+     {
+      "id": "e2",
+      "to": "store",
+      "from": "cdn",
+      "label": "on miss"
+     },
+     {
+      "id": "e3",
+      "to": "lb",
+      "from": "client",
+      "label": "API"
+     },
+     {
+      "id": "e4",
+      "to": "svc",
+      "from": "lb"
+     },
+     {
+      "id": "e5",
+      "to": "db",
+      "from": "svc"
+     }
+    ],
+    "nodes": [
+     {
+      "x": 40,
+      "y": 120,
+      "id": "client",
+      "kind": "client",
+      "label": "Mobile app"
+     },
+     {
+      "x": 200,
+      "y": 40,
+      "id": "cdn",
+      "kind": "cdn",
+      "label": "CDN"
+     },
+     {
+      "x": 380,
+      "y": 40,
+      "id": "store",
+      "kind": "object_storage",
+      "label": "Photo bucket"
+     },
+     {
+      "x": 200,
+      "y": 200,
+      "id": "lb",
+      "kind": "load_balancer",
+      "label": "Load balancer"
+     },
+     {
+      "x": 380,
+      "y": 200,
+      "id": "svc",
+      "kind": "service",
+      "label": "Feed API"
+     },
+     {
+      "x": 540,
+      "y": 200,
+      "id": "db",
+      "kind": "database",
+      "label": "Metadata DB"
+     }
+    ],
+    "version": 1
+   },
+   "reference_notes": "Photo bytes go through the CDN; only small metadata requests reach your servers. Because photos never change, the edge can keep them for a year."
+  },
+  {
+   "id": "chat-messages-store",
+   "concept_id": "replication-sharding",
+   "position": 0,
+   "prompt": "A chat app stores every message ever sent: billions of rows, growing fast. A single Postgres server can’t keep up with the writes or the storage. Design the message storage.",
+   "hints": [
+    "What do users read together most often?",
+    "What happens to a shard if its machine dies?"
+   ],
+   "rubric": [
+    {
+     "id": "key",
+     "text": "Shards messages by conversation id, so a conversation’s messages live on one shard"
+    },
+    {
+     "id": "route",
+     "text": "Has a clear way to find the right shard (shard map or consistent hashing)"
+    },
+    {
+     "id": "replicas",
+     "text": "Replicates each shard (leader plus replica) for failover"
+    },
+    {
+     "id": "risk",
+     "text": "Names a risk: hot shards from huge group chats, or replica lag on reads"
+    }
+   ],
+   "reference": {
+    "edges": [
+     {
+      "id": "e1",
+      "to": "lb",
+      "from": "client"
+     },
+     {
+      "id": "e2",
+      "to": "svc",
+      "from": "lb"
+     },
+     {
+      "id": "e3",
+      "to": "sh1",
+      "from": "svc"
+     },
+     {
+      "id": "e4",
+      "to": "sh2",
+      "from": "svc"
+     },
+     {
+      "id": "e5",
+      "to": "sh3",
+      "from": "svc"
+     },
+     {
+      "id": "e6",
+      "to": "rep1",
+      "from": "sh1",
+      "label": "copies"
+     }
+    ],
+    "nodes": [
+     {
+      "x": 40,
+      "y": 140,
+      "id": "client",
+      "kind": "client",
+      "label": "Chat app"
+     },
+     {
+      "x": 190,
+      "y": 140,
+      "id": "lb",
+      "kind": "load_balancer",
+      "label": "Load balancer"
+     },
+     {
+      "x": 340,
+      "y": 140,
+      "id": "svc",
+      "kind": "service",
+      "label": "Message API"
+     },
+     {
+      "x": 500,
+      "y": 40,
+      "id": "sh1",
+      "kind": "database",
+      "label": "Shard 1"
+     },
+     {
+      "x": 500,
+      "y": 140,
+      "id": "sh2",
+      "kind": "database",
+      "label": "Shard 2"
+     },
+     {
+      "x": 500,
+      "y": 240,
+      "id": "sh3",
+      "kind": "database",
+      "label": "Shard 3"
+     },
+     {
+      "x": 660,
+      "y": 40,
+      "id": "rep1",
+      "kind": "database",
+      "label": "Shard 1 replica"
+     }
+    ],
+    "version": 1
+   },
+   "reference_notes": "The Message API hashes the conversation id to pick a shard, so loading a chat touches one shard. Every shard has a replica (only one drawn). Very large group chats can still overload a shard, so watch for hot shards and be ready to split them."
+  },
+  {
+   "id": "video-upload-transcoding",
+   "concept_id": "message-queues",
+   "position": 0,
+   "prompt": "After uploading a video, users wait about two minutes for it to be transcoded before the upload request returns, and the server falls over when many people upload at once. Redesign the upload flow.",
+   "hints": [
+    "Which part has to finish before you can tell the user \"uploaded\"?",
+    "How does the user find out the video is ready?"
+   ],
+   "rubric": [
+    {
+     "id": "return-fast",
+     "text": "Stores the raw upload in object storage and responds right away"
+    },
+    {
+     "id": "queue",
+     "text": "Puts a transcode job on a queue instead of transcoding during the request"
+    },
+    {
+     "id": "workers",
+     "text": "Uses a pool of workers that scales with the queue length"
+    },
+    {
+     "id": "safety",
+     "text": "Handles failures: retries with idempotent jobs and a dead-letter queue"
+    },
+    {
+     "id": "status",
+     "text": "Tells the user when the video is ready (status in a database, polling or push)"
+    }
+   ],
+   "reference": {
+    "edges": [
+     {
+      "id": "e1",
+      "to": "api",
+      "from": "client"
+     },
+     {
+      "id": "e2",
+      "to": "raw",
+      "from": "api",
+      "label": "save file"
+     },
+     {
+      "id": "e3",
+      "to": "q",
+      "from": "api",
+      "label": "add job"
+     },
+     {
+      "id": "e4",
+      "to": "w",
+      "from": "q"
+     },
+     {
+      "id": "e5",
+      "to": "raw",
+      "from": "w",
+      "label": "save output"
+     },
+     {
+      "id": "e6",
+      "to": "db",
+      "from": "w",
+      "label": "mark ready"
+     }
+    ],
+    "nodes": [
+     {
+      "x": 40,
+      "y": 120,
+      "id": "client",
+      "kind": "client",
+      "label": "App"
+     },
+     {
+      "x": 200,
+      "y": 120,
+      "id": "api",
+      "kind": "service",
+      "label": "Upload API"
+     },
+     {
+      "x": 380,
+      "y": 20,
+      "id": "raw",
+      "kind": "object_storage",
+      "label": "Video storage"
+     },
+     {
+      "x": 380,
+      "y": 120,
+      "id": "q",
+      "kind": "queue",
+      "label": "Transcode queue"
+     },
+     {
+      "x": 560,
+      "y": 120,
+      "id": "w",
+      "kind": "service",
+      "label": "Transcoders"
+     },
+     {
+      "x": 380,
+      "y": 220,
+      "id": "db",
+      "kind": "database",
+      "label": "Videos DB"
+     }
+    ],
+    "version": 1
+   },
+   "reference_notes": "The upload returns as soon as the file is stored and the job is queued. Transcoders scale with queue length, check the job id before working so duplicates are harmless, and send repeat failures to a dead-letter queue. The app polls the video’s status, or gets a push notification, once it’s marked ready."
+  }
+ ]
+}

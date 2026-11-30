@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DEFAULT_LABELS, NODE_H, addNode, connect, fitToScreen, identityCamera, screenToWorld, type Camera } from '../src/core/diagram/editor';
-import { COMPONENT_KINDS, emptyDiagram, type ComponentKind, type DiagramDoc } from '../src/core/diagram/types';
+import { COMPONENT_KINDS, emptyDiagram, type ComponentKind, type DiagramDoc } from '../src/models';
 import { loadLatestDiagram, saveDiagram } from '../src/lib/diagramRepo';
 import { describeProgressError } from '../src/lib/progressRepo';
 import { supabase } from '../src/lib/supabase';

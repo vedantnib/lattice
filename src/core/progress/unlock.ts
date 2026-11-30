@@ -1,7 +1,7 @@
 // Concept map state: a concept unlocks once all its prerequisites are completed.
 // Draft concepts appear on the map as "coming soon" and can't be opened.
 
-import type { Catalog, ConceptId } from '../content/types';
+import type { Catalog, ConceptId } from '../../models';
 
 export type ConceptState = 'completed' | 'unlocked' | 'locked' | 'coming_soon';
 
@@ -27,7 +27,9 @@ export function canOpen(status: ConceptStatus): boolean {
 
 /**
  * Orders concepts so every prerequisite comes before the concepts that need it
- * (stable: keeps catalog order where the graph allows). Throws on a cycle.
+ * (stable: keeps catalog order where the graph allows). Content is edited by hand in the
+ * database, so a cycle or unknown prerequisite must not crash the map: anything that can't
+ * be placed is appended in catalog order (validation reports the problem separately).
  */
 export function learningOrder(catalog: Catalog): ConceptId[] {
   const remaining = [...catalog.concepts];
@@ -35,7 +37,10 @@ export function learningOrder(catalog: Catalog): ConceptId[] {
   const order: ConceptId[] = [];
   while (remaining.length > 0) {
     const i = remaining.findIndex((c) => c.prerequisites.every((p) => placed.has(p)));
-    if (i === -1) throw new Error('learningOrder: catalog has a prerequisite cycle');
+    if (i === -1) {
+      order.push(...remaining.map((c) => c.id));
+      break;
+    }
     const [next] = remaining.splice(i, 1);
     placed.add(next.id);
     order.push(next.id);

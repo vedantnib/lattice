@@ -2,7 +2,7 @@
 // Kept separate from the React provider so the screens never talk to the database directly.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ConceptId } from '../core/content/types';
+import type { ConceptId } from '../models';
 
 export interface ProgressRepo {
   /** Returns the signed-in user's id, signing in as a guest first if nobody is signed in. */
@@ -48,7 +48,7 @@ export function supabaseProgressRepo(client: SupabaseClient): ProgressRepo {
 }
 
 /** Turns Supabase and network errors into a sentence a person can act on. */
-export function describeProgressError(e: unknown): string {
+export function describeProgressError(e: unknown, fallback = 'Something went wrong while saving your progress.'): string {
   const err = e as { code?: string; message?: string } | null;
   if (err?.code === 'anonymous_provider_disabled') {
     return 'Guest sign-in is turned off in Supabase. Enable anonymous sign-ins under Authentication (card 23).';
@@ -56,5 +56,5 @@ export function describeProgressError(e: unknown): string {
   if (err?.message && /network request failed|failed to fetch/i.test(err.message)) {
     return 'Can’t reach the server. Check your connection.';
   }
-  return err?.message ?? 'Something went wrong while saving your progress.';
+  return err?.message ?? fallback;
 }
