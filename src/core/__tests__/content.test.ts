@@ -76,13 +76,35 @@ test('concepts unlock as prerequisites are completed', () => {
 
   assert.deepEqual(states([]), {
     caching: 'unlocked',
-    'load-balancing': 'coming_soon',
+    'load-balancing': 'unlocked',
     cdn: 'locked',
-    'replication-sharding': 'coming_soon',
-    'message-queues': 'coming_soon',
+    'replication-sharding': 'locked',
+    'message-queues': 'locked',
   });
-  assert.equal(states(['caching']).caching, 'completed');
-  assert.equal(states(['caching']).cdn, 'unlocked');
+  assert.deepEqual(states(['caching']), {
+    caching: 'completed',
+    'load-balancing': 'unlocked',
+    cdn: 'unlocked',
+    'replication-sharding': 'unlocked',
+    'message-queues': 'locked',
+  });
+  assert.equal(states(['load-balancing'])['message-queues'], 'unlocked');
+});
+
+test('all five MVP concepts are published with a practice problem', () => {
+  assert.equal(catalog.concepts.length, 5);
+  for (const c of catalog.concepts) {
+    assert.equal(c.status, 'published', `${c.id} is published`);
+    assert.ok(c.problems.length >= 1, `${c.id} has a practice problem`);
+    assert.ok(c.problems.every((p) => p.reference.nodes.length >= 3), `${c.id} reference designs aren't empty`);
+  }
+});
+
+test('draft concepts show as coming soon and never unlock', () => {
+  const cat: Catalog = { concepts: [stub('a'), stub('b', ['a'], 'draft')] };
+  const b = conceptStatuses(cat, new Set(['a'])).find((s) => s.id === 'b')!;
+  assert.equal(b.state, 'coming_soon');
+  assert.equal(canOpen(b), false);
 });
 
 test('locked concepts report what is missing and cannot be opened', () => {
