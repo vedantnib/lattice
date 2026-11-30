@@ -1,6 +1,6 @@
 // Lesson screen: explanation blocks, then one check question drawn from the lesson's question
-// bank. Answering correctly unlocks "Mark complete". Every answer picked is recorded.
-// Practice problems (card 13) will slot in after the check question.
+// bank. Answering correctly unlocks the practice problem; finishing practice completes the
+// concept (see app/practice). Every answer picked is recorded.
 
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
@@ -23,7 +23,7 @@ export default function ConceptScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { catalog } = useContent();
-  const { completed, status: progressStatus, markComplete } = useProgress();
+  const { completed, status: progressStatus } = useProgress();
   const [passed, setPassed] = useState(false);
 
   const concept = catalog.concepts.find((c) => c.id === id);
@@ -45,10 +45,7 @@ export default function ConceptScreen() {
   }
 
   const isDone = status.state === 'completed';
-  const finish = () => {
-    markComplete(concept.id);
-    router.back();
-  };
+  const practice = () => router.push({ pathname: '/practice/[conceptId]', params: { conceptId: concept.id } });
   const record = (chosenIndex: number) => {
     if (supabase && progressStatus === 'ready') {
       recordAttempt(supabase, question.id, chosenIndex).catch((e) => console.warn('Could not record answer', e));
@@ -66,13 +63,25 @@ export default function ConceptScreen() {
       <CheckQuestion key={question.id} question={question} onCorrect={() => setPassed(true)} onAnswer={record} />
 
       {(passed || isDone) && (
-        <Pressable
-          onPress={finish}
-          accessibilityRole="button"
-          style={({ pressed }) => [styles.button, { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 }]}
-        >
-          <Text style={[styles.buttonText, { color: t.card }]}>{isDone ? 'Back to map' : 'Mark complete'}</Text>
-        </Pressable>
+        <>
+          <Pressable
+            onPress={practice}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.button, { backgroundColor: t.accent, opacity: pressed ? 0.8 : 1 }]}
+          >
+            <Text style={[styles.buttonText, { color: t.card }]}>{isDone ? 'Practice again' : 'Continue to practice →'}</Text>
+          </Pressable>
+          {!isDone && (
+            <Text style={[styles.meta, { color: t.muted, textAlign: 'center', marginTop: 0 }]}>
+              Draw a design for a real problem to finish this concept.
+            </Text>
+          )}
+          {isDone && (
+            <Pressable onPress={() => router.back()} accessibilityRole="button" style={styles.linkButton}>
+              <Text style={[styles.buttonText, { color: t.accent }]}>Back to map</Text>
+            </Pressable>
+          )}
+        </>
       )}
     </ScrollView>
   );
@@ -85,4 +94,5 @@ const styles = StyleSheet.create({
   meta: { fontSize: 14, marginTop: -space.sm },
   button: { borderRadius: radius, paddingVertical: space.md, alignItems: 'center' },
   buttonText: { fontSize: 16, fontWeight: '600' },
+  linkButton: { alignItems: 'center', padding: space.sm },
 });

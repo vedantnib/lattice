@@ -1,5 +1,5 @@
-// Web placeholder. Skia on web needs CanvasKit loaded first (a separate setup step), so the
-// canvas test runs on iOS and Android for now. Metro picks this file automatically on web.
+// Web placeholder. Skia on web needs CanvasKit loaded first (a separate setup step), so
+// drawing and diagram views run on iOS and Android for now. Metro picks this file automatically on web.
 
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -13,7 +13,7 @@ export function DiagramCanvas(_props: DiagramCanvasProps) {
   return (
     <View style={styles.center}>
       <Text style={{ color: t.muted, fontSize: 15, textAlign: 'center' }}>
-        The canvas test runs on your phone for now. Open Lattice in Expo Go to try it.
+        Diagrams and drawing work in the iOS and Android app for now. Open Lattice in Expo Go to use them.
       </Text>
     </View>
   );
