@@ -3,16 +3,25 @@
 // Used by the canvas test screen and the practice screen.
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { DEFAULT_LABELS, addNode, fitToScreen, identityCamera, screenToWorld, type Camera } from '../../core/diagram/editor';
+import {
+  DEFAULT_LABELS,
+  MAX_LABEL_LENGTH,
+  addNode,
+  fitToScreen,
+  identityCamera,
+  renameNode,
+  screenToWorld,
+  type Camera,
+} from '../../core/diagram/editor';
 import { COMPONENT_KINDS, emptyDiagram, type ComponentKind, type DiagramDoc } from '../../models';
 import { Chip } from '../Chip';
 import { radius, space, useTheme } from '../theme';
 import { DiagramCanvas, type CanvasMode } from './DiagramCanvas';
 
 const MODES: { mode: CanvasMode; label: string; hint: string }[] = [
-  { mode: 'move', label: 'Move', hint: 'Drag a component to move it. Drag empty space to pan, pinch to zoom.' },
+  { mode: 'move', label: 'Move', hint: 'Tap a component to rename it, drag it to move it. Drag empty space to pan, pinch to zoom.' },
   { mode: 'connect', label: 'Connect', hint: 'Tap a component, then the one it sends requests to.' },
   { mode: 'delete', label: 'Delete', hint: 'Tap a component to remove it and its arrows.' },
 ];
@@ -39,6 +48,13 @@ export function DiagramEditor({ doc, onChange, actions, status, fitKey }: Diagra
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [mode, setMode] = useState<CanvasMode>('move');
   const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
+
+  const editingNode = editing ? doc.nodes.find((n) => n.id === editing.id) : undefined;
+  const saveRename = () => {
+    if (editing) onChange(renameNode(doc, editing.id, editing.text));
+    setEditing(null);
+  };
 
   const fit = (d: DiagramDoc = doc) => setCamera(fitToScreen(d, size));
 
@@ -66,10 +82,38 @@ export function DiagramEditor({ doc, onChange, actions, status, fitKey }: Diagra
 
       <View style={styles.row}>
         {MODES.map((m) => (
-          <Chip key={m.mode} label={m.label} active={mode === m.mode} onPress={() => setMode(m.mode)} />
+          <Chip
+            key={m.mode}
+            label={m.label}
+            active={mode === m.mode}
+            onPress={() => {
+              setEditing(null);
+              setMode(m.mode);
+            }}
+          />
         ))}
       </View>
-      <Text style={[styles.hint, { color: t.muted }]}>{hint}</Text>
+      {editing && editingNode ? (
+        <View style={[styles.renameBar, { borderColor: t.accent, backgroundColor: t.card }]}>
+          <TextInput
+            value={editing.text}
+            onChangeText={(text: string) => setEditing({ ...editing, text })}
+            onSubmitEditing={saveRename}
+            autoFocus
+            selectTextOnFocus
+            maxLength={MAX_LABEL_LENGTH}
+            returnKeyType="done"
+            placeholder={DEFAULT_LABELS[editingNode.kind]}
+            placeholderTextColor={t.muted}
+            accessibilityLabel="Component name"
+            style={[styles.renameInput, { color: t.text }]}
+          />
+          <Chip label="Save" active onPress={saveRename} />
+          <Chip label="Cancel" onPress={() => setEditing(null)} />
+        </View>
+      ) : (
+        <Text style={[styles.hint, { color: t.muted }]}>{hint}</Text>
+      )}
 
       <View style={[styles.canvasBox, { borderColor: t.border, backgroundColor: t.card }]}>
         <DiagramCanvas
@@ -83,6 +127,11 @@ export function DiagramEditor({ doc, onChange, actions, status, fitKey }: Diagra
           onCameraChange={setCamera}
           onSize={setSize}
           onNotice={setNotice}
+          onNodeTap={(id) => {
+            const node = doc.nodes.find((n) => n.id === id);
+            if (node) setEditing({ id, text: node.label });
+          }}
+          highlightId={editing?.id ?? null}
         />
       </View>
 
@@ -105,5 +154,7 @@ const styles = StyleSheet.create({
   palette: { gap: space.sm, paddingVertical: space.xs, alignItems: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   hint: { fontSize: 13, lineHeight: 18 },
+  renameBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1, borderRadius: radius, paddingLeft: space.md, paddingVertical: space.xs, paddingRight: space.xs },
+  renameInput: { flex: 1, fontSize: 16, paddingVertical: space.sm },
   canvasBox: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius, overflow: 'hidden' },
 });

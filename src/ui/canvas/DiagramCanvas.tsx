@@ -41,6 +41,10 @@ export interface DiagramCanvasProps {
   onCameraChange: (camera: Camera) => void;
   onSize?: (size: { width: number; height: number }) => void;
   onNotice?: (message: string) => void;
+  /** Move mode: a tap (not a drag) on a component, e.g. to rename it. */
+  onNodeTap?: (nodeId: string) => void;
+  /** Component to outline as selected (e.g. while its name is being edited). */
+  highlightId?: string | null;
 }
 
 const CONNECT_ERRORS = {
@@ -113,6 +117,10 @@ export function DiagramCanvas(props: DiagramCanvasProps) {
         if (!success) return;
         const { doc, camera, mode, onDocChange, onNotice } = latest.current;
         const hit = nodeAt(doc, screenToWorld(camera, { x: e.x, y: e.y }));
+        if (mode === 'move') {
+          if (hit) latest.current.onNodeTap?.(hit.id);
+          return;
+        }
         if (mode === 'delete') {
           if (hit) onDocChange(removeNode(doc, hit.id));
           return;
@@ -153,7 +161,7 @@ export function DiagramCanvas(props: DiagramCanvasProps) {
             })}
             {doc.nodes.map((n) => {
               const c = kindColors(n.kind, t);
-              const selected = n.id === source;
+              const selected = n.id === source || n.id === props.highlightId;
               return (
                 <Group key={n.id}>
                   <RoundedRect x={n.x} y={n.y} width={NODE_W} height={NODE_H} r={10} color={c.bg} />

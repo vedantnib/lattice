@@ -17,6 +17,7 @@ import {
   nodeAt,
   panBy,
   removeNode,
+  renameNode,
   screenToWorld,
   worldToScreen,
   zoomAt,
@@ -146,4 +147,14 @@ test('fitToScreen puts every node on screen', () => {
     assert.ok(tl.x >= 0 && tl.y >= 0 && br.x <= size.width && br.y <= size.height, `node ${n.id} on screen`);
   }
   assert.deepEqual(fitToScreen(emptyDiagram(), size), { x: 0, y: 0, scale: 1 });
+});
+
+test('renameNode tidies, caps and falls back to the default name', () => {
+  const doc = twoNodes();
+  assert.equal(renameNode(doc, 'n1', '  Mobile   app ').nodes[0].label, 'Mobile app');
+  assert.equal(renameNode(doc, 'n2', 'x'.repeat(50)).nodes[1].label.length, 30);
+  assert.equal(renameNode(renameNode(doc, 'n2', 'API'), 'n2', '   ').nodes[1].label, 'Service');
+  assert.equal(renameNode(doc, 'ghost', 'x'), doc);
+  assert.equal(renameNode(doc, 'n1', 'Client'), doc); // unchanged label returns the same doc
+  assert.equal(doc.nodes[0].label, 'Client'); // input not mutated
 });
