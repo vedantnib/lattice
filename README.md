@@ -4,17 +4,15 @@ Learn system design one small concept at a time: read a bite-sized lesson, check
 
 One codebase (Expo + React Native + TypeScript) ships to iOS, Android and web.
 
-## Feature 1: content model, concept map, lesson screen
+## How the code is organised
 
-- **Content model** (`src/core/content/types.ts`): Concept → Lesson → Practice problem → Rubric + reference design. Concepts link through `prerequisites`.
-- **Validation** (`src/core/content/validate.ts`): catches duplicate ids, unknown or draft prerequisites, prerequisite cycles, bad check-question answers and broken reference diagrams.
-- **Unlocking** (`src/core/progress/unlock.ts`): a concept unlocks when all its prerequisites are complete. Drafts show as "coming soon".
-- **Content** (`content/`): all five MVP concepts are written: Caching, Load balancing, CDNs (after Caching), Replication & sharding (after Caching) and Message queues (after Load balancing). Each has a lesson, a check question and a practice problem with a reference design.
-- **Screens** (`app/`): concept map (`index.tsx`) and lesson screen (`concept/[id].tsx`) with a check question. Answering it correctly unlocks "Mark complete".
+- **`src/models/`**: Lattice's objects: `Concept`, `Lesson` (typed content blocks), `Question`, `PracticeProblem`, `DiagramDoc`, `Catalog`. Each has a `*FromRow` mapper that turns a database row into the object, and `buildCatalog` assembles them. Malformed JSON from the database is skipped, not fatal.
+- **`src/core/`**: pure logic with no React Native imports: content validation, unlocking, and the diagram editor. Runs in tests and could run in Supabase edge functions.
+- **`src/lib/`**: Supabase access (content, progress, diagrams, answer attempts).
+- **`src/state/`**: React providers: `ContentProvider` (lessons, cached on the device for offline use) and `ProgressProvider` (guest sign-in and completed concepts).
+- **`app/`**: screens: concept map, lesson, canvas test.
 
-`src/core/` has no React Native imports, so the same code can run in tests and in Supabase edge functions later.
-
-Not in this feature yet: saved progress (in memory only until the Supabase feature), practice problems and the drawing canvas.
+Content lives in the database, not in the app. Screens never import lessons; they read them from `useContent()`.
 
 ## Before you open the project: Expo setup
 
@@ -57,17 +55,17 @@ If Expo asks to install TypeScript packages, say yes.
 
 ## Backend (Supabase)
 
-Lesson content ships inside the app. Supabase stores only user data: completed concepts and saved diagrams. The schema is in `supabase/migrations/`, and every table has row-level security, so each user can only read and write their own rows.
+Supabase stores the lesson content (concepts, lessons, question banks, practice problems) and user data (completed concepts, saved diagrams, answers picked). The schema is in `supabase/migrations/`. Every table has row-level security: anyone can read published content but nobody can change it from the app, and each user can only read and write their own data.
 
 One-time setup:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor**, paste the contents of `supabase/migrations/20261128000000_init.sql` and run it.
+2. Open the **SQL Editor** and run each file in `supabase/migrations/` in filename order. The last one loads the five MVP concepts.
 3. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key (Project Settings → API keys). Never put the secret key in the app.
 4. Under **Authentication**, turn on **anonymous sign-ins**. Students start as guests, so the app signs them in anonymously on first launch.
 5. Restart `npx expo start` so Expo picks up the new `.env`.
 
-Without a `.env` the app still runs, but progress is kept in memory only and the concept map shows a warning.
+Without a `.env`, lessons can't load (the app shows why). Once lessons have loaded once, they're cached on the device and open offline.
 
 `.env` is git-ignored. The publishable key is safe to ship in the app; row-level security is what protects the data.
 
@@ -77,8 +75,14 @@ Without a `.env` the app still runs, but progress is kept in memory only and the
 npm test
 ```
 
-## Adding a concept
+## Adding or editing content
 
-1. Create `content/<concept>.ts` exporting a `Concept`.
-2. Add it to `content/index.ts`.
-3. Run the tests. `the real catalog is valid` fails with a clear message if something is wrong.
+All content is in Supabase. Edit it in the **Table Editor**; changes reach the app the next time it opens, with no new build.
+
+- **Add a question:** insert a row in `questions` with the lesson's `lesson_id`, a `prompt`, `options` (2–6), the `answer_index` of the right option (counting from 0), an `explanation` and `published = true`. Each time a lesson opens, the app picks one published question from its bank.
+- **Add a concept:** insert into `concepts` (status `draft` shows it as "coming soon"), add rows to `concept_prerequisites`, then a `lessons` row and its `questions` and `practice_problems`. Set everything to published and the concept to `published` when it's ready.
+- **Lesson `blocks`** are a JSON array of `heading`, `paragraph`, `bullets`, `callout`, `tradeoffs` and `diagram` blocks. Copy an existing lesson's blocks as a template.
+
+The database rejects malformed content (for example an `answer_index` past the last option). If a concept still has a problem, such as no questions, the app shows it as "coming soon" and logs why instead of crashing.
+
+To apply the schema to a new Supabase project, run each file in `supabase/migrations/` in order in the SQL Editor. The `..._seed_mvp_content.sql` file loads the five MVP concepts.

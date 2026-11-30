@@ -27,7 +27,7 @@ import {
   type Camera,
   type Point,
 } from '../../core/diagram/editor';
-import type { ComponentKind, DiagramDoc } from '../../core/diagram/types';
+import type { ComponentKind, DiagramDoc } from '../../models';
 import { useTheme, type Theme } from '../theme';
 
 export type CanvasMode = 'move' | 'connect' | 'delete';

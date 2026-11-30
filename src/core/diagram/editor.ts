@@ -4,7 +4,7 @@
 // Coordinates: nodes live in "world" space (x, y = top-left corner). The camera maps world
 // to screen: screen = world * scale + offset.
 
-import type { ComponentKind, DiagramDoc, DiagramEdge, DiagramNode } from './types';
+import type { ComponentKind, DiagramDoc, DiagramEdge, DiagramNode } from '../../models';
 
 export const NODE_W = 128;
 export const NODE_H = 48;

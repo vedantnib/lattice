@@ -22,7 +22,7 @@ import {
   zoomAt,
   type Camera,
 } from '../diagram/editor';
-import { emptyDiagram, type DiagramDoc } from '../diagram/types';
+import { emptyDiagram, type DiagramDoc } from '../../models';
 
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≈ ${b}`);
 

@@ -3,7 +3,7 @@
 // every query to the signed-in user's own diagrams.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DiagramDoc } from '../core/diagram/types';
+import { parseDiagram, type DiagramDoc } from '../models';
 import { validateDiagram } from '../core/content/validate';
 
 export interface SavedDiagram {
@@ -43,5 +43,7 @@ export async function loadLatestDiagram(
   if (problemId) query = query.eq('problem_id', problemId);
   const { data, error } = await query.order('updated_at', { ascending: false }).limit(1).maybeSingle();
   if (error) throw error;
-  return (data as SavedDiagram | null) ?? null;
+  const row = data as { id: string; doc: unknown } | null;
+  const doc = row ? parseDiagram(row.doc) : null;
+  return row && doc ? { id: row.id, doc } : null;
 }

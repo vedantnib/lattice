@@ -1,7 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { LessonBlock } from '../core/content/types';
-import type { DiagramDoc } from '../core/diagram/types';
+import type { DiagramDoc, LessonBlock } from '../models';
 import { radius, space, useTheme, type Theme } from './theme';
 
 export function LessonBlocks({ blocks }: { blocks: LessonBlock[] }) {

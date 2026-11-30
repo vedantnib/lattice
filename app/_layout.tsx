@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { ContentProvider } from '../src/state/content';
 import { ProgressProvider } from '../src/state/progress';
 import { useTheme } from '../src/ui/theme';
 
@@ -10,6 +11,7 @@ export default function RootLayout() {
   return (
     // Gesture handler needs this at the root of the app for the canvas gestures to work.
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <ContentProvider>
       <ProgressProvider>
         <StatusBar style="auto" />
         <Stack
@@ -25,6 +27,7 @@ export default function RootLayout() {
           <Stack.Screen name="canvas" options={{ title: 'Canvas test' }} />
         </Stack>
       </ProgressProvider>
+      </ContentProvider>
     </GestureHandlerRootView>
   );
 }

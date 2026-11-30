@@ -1,29 +1,42 @@
-// Lesson screen: explanation blocks, then a check question that completes the concept.
+// Lesson screen: explanation blocks, then one check question drawn from the lesson's question
+// bank. Answering correctly unlocks "Mark complete". Every answer picked is recorded.
 // Practice problems (card 13) will slot in after the check question.
 
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { catalog } from '../../content';
 import { canOpen, conceptStatuses } from '../../src/core/progress/unlock';
+import { recordAttempt } from '../../src/lib/contentRepo';
+import { supabase } from '../../src/lib/supabase';
+import type { Question } from '../../src/models';
+import { useContent } from '../../src/state/content';
 import { useProgress } from '../../src/state/progress';
 import { CheckQuestion } from '../../src/ui/CheckQuestion';
 import { LessonBlocks } from '../../src/ui/LessonBlocks';
 import { radius, space, useTheme } from '../../src/ui/theme';
 
+const pickOne = (questions: Question[]): Question | undefined => questions[Math.floor(Math.random() * questions.length)];
+
 export default function ConceptScreen() {
   const t = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { completed, markComplete } = useProgress();
+  const { catalog } = useContent();
+  const { completed, status: progressStatus, markComplete } = useProgress();
   const [passed, setPassed] = useState(false);
 
   const concept = catalog.concepts.find((c) => c.id === id);
   const status = conceptStatuses(catalog, completed).find((s) => s.id === id);
+  const lesson = concept?.lesson ?? null;
+
+  // A different question from the bank each time the lesson is opened. Keyed on the lesson id
+  // so a background content refresh doesn't swap the question while it's being answered.
+  const lessonId = lesson?.id;
+  const question = useMemo(() => (lesson ? pickOne(lesson.questions) : undefined), [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Guards deep links to unknown, draft or locked concepts.
-  if (!concept || !status || !canOpen(status)) {
+  if (!concept || !lesson || !question || !status || !canOpen(status)) {
     return (
       <View style={styles.center}>
         <Text style={{ color: t.text, fontSize: 16 }}>This concept isn’t available yet.</Text>
@@ -36,16 +49,21 @@ export default function ConceptScreen() {
     markComplete(concept.id);
     router.back();
   };
+  const record = (chosenIndex: number) => {
+    if (supabase && progressStatus === 'ready') {
+      recordAttempt(supabase, question.id, chosenIndex).catch((e) => console.warn('Could not record answer', e));
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Stack.Screen options={{ title: concept.title }} />
-      <Text style={[styles.title, { color: t.text }]}>{concept.lesson.title}</Text>
-      <Text style={[styles.meta, { color: t.muted }]}>{concept.lesson.minutes} min read</Text>
+      <Text style={[styles.title, { color: t.text }]}>{lesson.title}</Text>
+      <Text style={[styles.meta, { color: t.muted }]}>{lesson.minutes} min read</Text>
 
-      <LessonBlocks blocks={concept.lesson.blocks} />
+      <LessonBlocks blocks={lesson.blocks} />
 
-      <CheckQuestion question={concept.lesson.check} onCorrect={() => setPassed(true)} />
+      <CheckQuestion key={question.id} question={question} onCorrect={() => setPassed(true)} onAnswer={record} />
 
       {(passed || isDone) && (
         <Pressable
