@@ -9,7 +9,7 @@ One codebase (Expo + React Native + TypeScript) ships to iOS, Android and web.
 - **Content model** (`src/core/content/types.ts`): Concept → Lesson → Practice problem → Rubric + reference design. Concepts link through `prerequisites`.
 - **Validation** (`src/core/content/validate.ts`): catches duplicate ids, unknown or draft prerequisites, prerequisite cycles, bad check-question answers and broken reference diagrams.
 - **Unlocking** (`src/core/progress/unlock.ts`): a concept unlocks when all its prerequisites are complete. Drafts show as "coming soon".
-- **Content** (`content/`): Caching and CDNs are written; Load balancing, Replication & sharding and Message queues are drafts.
+- **Content** (`content/`): all five MVP concepts are written: Caching, Load balancing, CDNs (after Caching), Replication & sharding (after Caching) and Message queues (after Load balancing). Each has a lesson, a check question and a practice problem with a reference design.
 - **Screens** (`app/`): concept map (`index.tsx`) and lesson screen (`concept/[id].tsx`) with a check question. Answering it correctly unlocks "Mark complete".
 
 `src/core/` has no React Native imports, so the same code can run in tests and in Supabase edge functions later.
