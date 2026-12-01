@@ -1,0 +1,16 @@
+{
+  "//": "Type-checks the unit tests, which run on Node (node:test) rather than in the app.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": [
+      "node"
+    ],
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src/core/__tests__/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}
