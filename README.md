@@ -71,11 +71,27 @@ Without a `.env`, lessons can't load (the app shows why). Once lessons have load
 
 `.env` is git-ignored. The publishable key is safe to ship in the app; row-level security is what protects the data.
 
-## Tests
+## Tests and CI
 
 ```sh
-npm test
+npm test            # unit tests (core logic, models)
+npm run typecheck   # TypeScript, against the real React Native / Expo / Skia types
 ```
+
+Every pull request runs **CI** (`.github/workflows/ci.yml`) with two jobs:
+
+- **App:** `npm ci`, type-check, unit tests, and `expo install --check` (package versions match the Expo SDK).
+- **Database:** a fresh Postgres, every file in `supabase/migrations/` applied in order (the seed twice, to prove it's safe to re-run), then the tests in `supabase/tests/`. They check that each user only sees their own data, that students can't change content, that answers are graded by the database, and that constraints reject bad content.
+
+To run the database tests locally, point `npm run test:db` at a **throwaway** Postgres, never your Supabase project:
+
+```sh
+docker run --rm -d -p 5433:5432 -e POSTGRES_PASSWORD=postgres --name lattice-db postgres:17
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres npm run test:db
+docker stop lattice-db
+```
+
+Adding a migration? Add assertions for it in `supabase/tests/` (helpers: `tests.ok`, `tests.eq`, `tests.fails`).
 
 ## Adding or editing content
 
