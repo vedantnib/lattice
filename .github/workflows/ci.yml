@@ -1,0 +1,70 @@
+# Runs on every pull request and on every push to main.
+#   app:      install the real packages, type-check, run unit tests, check package versions
+#   database: apply every migration to a fresh Postgres and run the security/constraint tests
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the run that's still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # Expo SDK 58 needs 22.13 or newer
+          cache: npm
+
+      - name: Install packages
+        run: npm ci
+
+      # Expo normally generates this file on `expo start`; it's git-ignored, so create it here.
+      - name: Expo type declarations
+        run: echo '/// <reference types="expo/types" />' > expo-env.d.ts
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Package versions match the Expo SDK
+        run: npx expo install --check
+
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Migrations and database tests
+        run: scripts/test-db.sh
