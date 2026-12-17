@@ -4,7 +4,7 @@
 
 ## How to test
 
-<!-- Steps on the phone or web, and anything to run first (e.g. a new migration in the SQL Editor). -->
+<!-- Steps on the phone or web. New migrations apply automatically when develop/production deploy. -->
 
 ## Checklist
 

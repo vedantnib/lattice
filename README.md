@@ -62,7 +62,7 @@ Supabase stores the lesson content (concepts, lessons, question banks, practice 
 One-time setup:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open the **SQL Editor** and run each file in `supabase/migrations/` in filename order. The last one loads the five MVP concepts.
+2. Apply the schema. For the dev and prod projects the deploy pipeline does this (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)). For any other project, open the **SQL Editor** and run each file in `supabase/migrations/` in filename order; the `..._seed_mvp_content.sql` file loads the five MVP concepts.
 3. Copy `.env.example` to `.env` and fill in the project URL and **publishable** key (Project Settings → API keys). Never put the secret key in the app.
 4. Under **Authentication**, turn on **anonymous sign-ins**. Students start as guests, so the app signs them in anonymously on first launch.
 5. Restart `npx expo start` so Expo picks up the new `.env`.
@@ -78,7 +78,7 @@ npm test            # unit tests (core logic, models)
 npm run typecheck   # TypeScript, against the real React Native / Expo / Skia types
 ```
 
-Every pull request runs **CI** (`.github/workflows/ci.yml`) with two jobs:
+Every pull request, every push to `main` and every deploy runs **CI** (`.github/workflows/ci.yml`) with two jobs:
 
 - **App:** `npm ci`, type-check, unit tests, and `expo install --check` (package versions match the Expo SDK).
 - **Database:** a fresh Postgres, every file in `supabase/migrations/` applied in order (the seed twice, to prove it's safe to re-run), then the tests in `supabase/tests/`. They check that each user only sees their own data, that students can't change content, that answers are graded by the database, and that constraints reject bad content.
@@ -93,6 +93,10 @@ docker stop lattice-db
 
 Adding a migration? Add assertions for it in `supabase/tests/` (helpers: `tests.ok`, `tests.eq`, `tests.fails`).
 
+## Deploying
+
+Every change merges into `main` first. Promote `main` → `develop` to deploy dev, and `develop` (or `main`) → `production` to deploy prod. Each deploy runs CI, applies new migrations to that environment's database, and publishes the web app to Cloudflare Pages. Branch rules, settings and one-time setup are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Adding or editing content
 
 All content is in Supabase. Edit it in the **Table Editor**; changes reach the app the next time it opens, with no new build.
@@ -103,4 +107,3 @@ All content is in Supabase. Edit it in the **Table Editor**; changes reach the a
 
 The database rejects malformed content (for example an `answer_index` past the last option). If a concept still has a problem, such as no questions, the app shows it as "coming soon" and logs why instead of crashing.
 
-To apply the schema to a new Supabase project, run each file in `supabase/migrations/` in order in the SQL Editor. The `..._seed_mvp_content.sql` file loads the five MVP concepts.
