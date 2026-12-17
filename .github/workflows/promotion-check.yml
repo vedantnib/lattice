@@ -1,0 +1,79 @@
+# Enforces how changes move between the deploy branches (see docs/DEPLOYMENT.md):
+#
+#   feature/*  ->  main  ->  develop  ->  production
+#                    \__________________/^  (main -> production is allowed too)
+#
+# GitHub can't limit which branch a pull request comes from, so this check does it.
+# It's a required status check on develop and production.
+name: Promotion rules
+
+on:
+  pull_request:
+    branches: [develop, production]
+    # "edited" re-runs the check when someone changes the PR's base branch.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    name: Promotion source
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Only main (or develop) can be promoted
+        env:
+          BASE: ${{ github.base_ref }}
+          HEAD: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::Pull requests into $BASE must come from a branch in $REPO, not a fork."
+            exit 1
+          fi
+          case "$BASE" in
+            develop)    allowed="main" ;;
+            production) allowed="main develop" ;;
+            *)          echo "Not a deploy branch, nothing to check."; exit 0 ;;
+          esac
+          for b in $allowed; do
+            if [ "$HEAD" = "$b" ]; then
+              echo "OK: $HEAD -> $BASE"
+              exit 0
+            fi
+          done
+          echo "::error::$BASE only accepts pull requests from: $allowed (this one is from '$HEAD'). Merge your branch into main first, then promote main."
+          exit 1
+
+      # main -> production skips dev. That's allowed, but a migration that never ran on the
+      # dev database is the risky part, so say so loudly (this doesn't block the merge).
+      - name: Fetch all branches
+        if: github.base_ref == 'production' && github.head_ref == 'main'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Flag migrations that haven't been through develop
+        if: github.base_ref == 'production' && github.head_ref == 'main'
+        run: |
+          new=$(git diff --name-only --diff-filter=A origin/production...origin/main -- supabase/migrations)
+          untested=""
+          for f in $new; do
+            git cat-file -e "origin/develop:$f" 2>/dev/null || untested="$untested $f"
+          done
+          if [ -n "$untested" ]; then
+            {
+              echo "### Migrations that haven't run on dev"
+              echo "This PR goes straight from main to production and adds migrations that develop doesn't have yet:"
+              for f in $untested; do echo "- \`$f\`"; done
+              echo
+              echo "Consider promoting main -> develop first so these run on the dev database before prod."
+            } >> "$GITHUB_STEP_SUMMARY"
+            for f in $untested; do
+              echo "::warning file=$f::This migration hasn't run on dev. Consider promoting main -> develop first."
+            done
+          else
+            echo "No new migrations skipping dev."
+          fi

@@ -1,4 +1,5 @@
-# Runs on every pull request and on every push to main.
+# Runs on every pull request (into main, develop or production) and on every push to main.
+# deploy.yml also calls it before deploying develop or production, so nothing ships without it.
 #   app:      install the real packages, type-check, run unit tests, check package versions
 #   database: apply every migration to a fresh Postgres and run the security/constraint tests
 name: CI
@@ -7,11 +8,13 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
 
-# A newer push to the same branch cancels the run that's still going.
+# A newer push to a pull request cancels the run that's still going.
+# Runs on main and inside a deploy are never cancelled half-way.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
