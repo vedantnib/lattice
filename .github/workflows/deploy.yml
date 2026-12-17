@@ -1,0 +1,145 @@
+# Deploys a branch to its environment every time something is merged into it:
+#
+#   develop     ->  GitHub environment "development"  ->  dev Supabase  + develop.<project>.pages.dev
+#   production  ->  GitHub environment "production"   ->  prod Supabase + <project>.pages.dev
+#
+# Order: CI checks -> database migrations -> web build + deploy.
+# Each environment holds its own variables and secrets (see docs/DEPLOYMENT.md). Until they're
+# set, the database and web steps skip with a notice instead of failing.
+#
+# Later: iOS and Android jobs (EAS Build + Submit) go at the bottom, after "web".
+name: Deploy
+
+on:
+  push:
+    branches: [develop, production]
+
+# One deploy per branch at a time. A newer merge waits; a running deploy (which may be
+# half-way through a migration) is never cancelled.
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  database:
+    name: Database migrations
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: ${{ github.ref_name == 'production' && 'production' || 'development' }}
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Is the database configured?
+        id: config
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::notice::SUPABASE_DB_URL isn't set in this environment, so migrations were skipped. See docs/DEPLOYMENT.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+
+      - uses: supabase/setup-cli@v1
+        if: steps.config.outputs.ready == 'true'
+        with:
+          version: latest
+
+      # The Supabase CLI records applied migrations in supabase_migrations.schema_migrations.
+      # A database whose tables were created by hand in the SQL Editor has no such record, so
+      # `db push` would try to create every table again and fail half-way. Stop early instead.
+      - name: Check the database has a migration history
+        if: steps.config.outputs.ready == 'true'
+        run: scripts/check-migration-history.sh
+
+      - name: Apply new migrations
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          [ -f supabase/config.toml ] || supabase init
+          supabase --yes db push --db-url "$SUPABASE_DB_URL"
+
+  web:
+    name: Web
+    needs: database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.ref_name == 'production' && 'production' || 'development' }}
+      url: ${{ steps.deploy.outputs.url }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
+    steps:
+      - name: Is the web deploy configured?
+        id: config
+        run: |
+          missing=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID PAGES_PROJECT EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Web deploy skipped. Not set in this environment:$missing. See docs/DEPLOYMENT.md."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.config.outputs.ready == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.config.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install packages
+        if: steps.config.outputs.ready == 'true'
+        run: npm ci
+
+      # EXPO_PUBLIC_* values are baked into the bundle at build time, so each environment
+      # gets its own build pointing at its own Supabase project.
+      - name: Build the web app
+        if: steps.config.outputs.ready == 'true'
+        run: npx expo export --platform web --output-dir dist
+
+      # The Pages project's production branch is "production": that branch gets
+      # <project>.pages.dev, and develop gets develop.<project>.pages.dev.
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -o pipefail  # so a failed deploy still fails the step despite the tee
+          npx --yes wrangler@4 pages deploy dist \
+            --project-name="$PAGES_PROJECT" \
+            --branch="$GITHUB_REF_NAME" \
+            --commit-hash="$GITHUB_SHA" \
+            --commit-dirty=true | tee /tmp/wrangler.log
+          # Wrangler prints this deploy's own URL, https://<hash>.<subdomain>.pages.dev. The subdomain
+          # is usually the project name, but Cloudflare adds a suffix if the name was taken.
+          deploy_url=$(grep -oE 'https://[a-z0-9-]+\.[a-z0-9-]+\.pages\.dev' /tmp/wrangler.log | head -1 || true)
+          subdomain=$(echo "$deploy_url" | sed -E 's#https://[a-z0-9-]+\.##; s#\.pages\.dev##')
+          subdomain=${subdomain:-$PAGES_PROJECT}
+          if [ "$GITHUB_REF_NAME" = "production" ]; then
+            url="https://$subdomain.pages.dev"
+          else
+            url="https://$GITHUB_REF_NAME.$subdomain.pages.dev"
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed to $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # ios:      EAS Build + Submit to TestFlight   (card 07b, needs: web)
+  # android:  EAS Build + Submit to Play testing (card 07b, needs: web)
